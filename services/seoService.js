@@ -4,7 +4,7 @@
 const path = require('path');
 const fs = require('fs');
 const mongoose = require('mongoose');
-const { generateProductSeo, getValentineWeekCalendar } = require('./productSeoGenerator');
+const { generateProductSeo, detectProductIntent, getValentineWeekCalendar } = require('./productSeoGenerator');
 
 const SITE_URL = 'https://sbflorist.in';
 const BRAND_NAME = 'Spring Blossoms Florist';
@@ -124,6 +124,11 @@ const normalizeCanonicalCategoryPath = (cat) => {
     return '/shop/budget-friendly';
   }
 
+  // Plants redirects from /plants to canonical /shop/plants in App.tsx
+  if (cat.slug === 'plants' || cat.categoryUrl === '/plants') {
+    return '/shop/plants';
+  }
+
   let cleanPath = cat.categoryUrl;
   if (!cleanPath || cleanPath === '/') {
     cleanPath = `/${cat.slug}`;
@@ -180,6 +185,28 @@ const buildCanonicalCategoryItems = async () => {
       cleanPath,
       url: fullUrl,
       lastmod: formatW3cDate(cat.updatedAt) || '2026-10-27'
+    });
+  }
+
+  // Ensure canonical plant hub & core plant collection routes are indexed without duplicates
+  const canonicalPlantRoutes = [
+    { slug: 'plants', name: 'Buy Plants Online in Hyderabad', cleanPath: '/shop/plants' },
+    { slug: 'indoor-plants', name: 'Indoor Plants Online in Hyderabad', cleanPath: '/shop/indoor-plants' },
+    { slug: 'outdoor-plants', name: 'Outdoor Plants Online in Hyderabad', cleanPath: '/shop/outdoor-plants' },
+    { slug: 'live-plants', name: 'Buy Live Plants Online in Hyderabad', cleanPath: '/shop/live-plants' }
+  ];
+
+  for (const plantRoute of canonicalPlantRoutes) {
+    const fullUrl = `${SITE_URL}${plantRoute.cleanPath}`;
+    if (seenUrls.has(fullUrl)) continue;
+    seenUrls.add(fullUrl);
+    items.push({
+      id: `plant-${plantRoute.slug}`,
+      name: plantRoute.name,
+      slug: plantRoute.slug,
+      cleanPath: plantRoute.cleanPath,
+      url: fullUrl,
+      lastmod: '2026-11-30'
     });
   }
 
@@ -1596,6 +1623,11 @@ const renderCrawlerHtml = async (reqPath) => {
         : (product.category && product.category.name) || 'Flowers';
 
       const existingSeo = product.seoSettings || {};
+      const productIntent = detectProductIntent({
+        ...product,
+        name: product.title,
+        category: categoryName
+      });
       const generatedSeo = generateProductSeo({
         ...product,
         name: product.title,
@@ -1610,7 +1642,11 @@ const renderCrawlerHtml = async (reqPath) => {
       const primaryImg = (product.images && product.images[0]) || ogImage;
       ogImage = primaryImg.startsWith('/') ? `${SITE_URL}${primaryImg}` : primaryImg;
       const productH1 = existingSeo.h1 || generatedSeo.h1 || product.title;
-      const imageAlt = existingSeo.imageAlt || generatedSeo.imageAlt || `${product.title} - Handcrafted flower delivery Hyderabad`;
+      const imageAlt = existingSeo.imageAlt || generatedSeo.imageAlt || (
+        productIntent.isPlant
+          ? `${product.title} - Live ${productIntent.type} in Planter | Spring Blossoms Florist Hyderabad`
+          : `${product.title} - Handcrafted flower delivery Hyderabad`
+      );
 
       const hasReviews = Number(product.numReviews || product.reviewCount) > 0 && Number(product.rating) > 0;
 
@@ -1619,6 +1655,11 @@ const renderCrawlerHtml = async (reqPath) => {
         '@type': 'Product',
         name: product.title,
         description: metaDescription,
+        category: productIntent.isPlant ? 'Live Plants' : categoryName,
+        brand: {
+          '@type': 'Brand',
+          name: BRAND_NAME
+        },
         image: product.images && product.images.length > 0
           ? product.images.map(img => img.startsWith('/') ? `${SITE_URL}${img}` : img)
           : [ogImage],
@@ -1644,8 +1685,9 @@ const renderCrawlerHtml = async (reqPath) => {
             : 'https://schema.org/InStock',
           seller: {
             '@type': 'Florist',
+            '@id': `${SITE_URL}/#business`,
             name: BRAND_NAME,
-            url: SITE_URL
+            url: `${SITE_URL}/`
           },
           hasMerchantReturnPolicy: {
             '@type': 'MerchantReturnPolicy',
@@ -1686,14 +1728,21 @@ const renderCrawlerHtml = async (reqPath) => {
         }
       };
 
+      const breadcrumbItems = [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` }
+      ];
+      if (productIntent.isPlant) {
+        breadcrumbItems.push({ '@type': 'ListItem', position: 3, name: 'Plants', item: `${SITE_URL}/shop/plants` });
+        breadcrumbItems.push({ '@type': 'ListItem', position: 4, name: product.title, item: canonicalUrl });
+      } else {
+        breadcrumbItems.push({ '@type': 'ListItem', position: 3, name: product.title, item: canonicalUrl });
+      }
+
       const breadcrumbSchema = {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-          { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` },
-          { '@type': 'ListItem', position: 3, name: product.title, item: canonicalUrl }
-        ]
+        itemListElement: breadcrumbItems
       };
 
       structuredData.push(productSchema, breadcrumbSchema);
@@ -1701,7 +1750,7 @@ const renderCrawlerHtml = async (reqPath) => {
       bodyContent = `
         <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
           <nav aria-label="Breadcrumb" class="text-sm mb-4">
-            <a href="/">Home</a> &gt; <a href="/shop">Shop</a> &gt; <span>${escapeHtml(product.title)}</span>
+            <a href="/">Home</a> &gt; <a href="/shop">Shop</a>${productIntent.isPlant ? ' &gt; <a href="/shop/plants">Plants</a>' : ''} &gt; <span>${escapeHtml(product.title)}</span>
           </nav>
           <article class="product-summary grid grid-cols-1 md:grid-cols-2 gap-8">
             <div class="product-media">
@@ -1714,13 +1763,13 @@ const renderCrawlerHtml = async (reqPath) => {
                 <p>${escapeHtml(metaDescription)}</p>
               </div>
               <div class="delivery-perks p-4 bg-rose-50 rounded-lg text-sm text-slate-800 mb-6">
-                <p><strong>✓ Same-Day Flower Delivery Available:</strong> Order before 6:00 PM for doorstep delivery today across Hyderabad &amp; Secunderabad.</p>
+                <p><strong>✓ ${productIntent.isPlant ? 'Same-Day Live Plant Delivery Available:' : 'Same-Day Flower Delivery Available:'}</strong> Order before 6:00 PM for doorstep delivery today across Hyderabad &amp; Secunderabad.</p>
                 <p><strong>✓ Midnight Delivery Slot:</strong> Deliver between 11:00 PM - 11:59 PM to surprise your loved ones right on their special day.</p>
                 <p><strong>✓ Free Delivery:</strong> Available on first order &amp; all orders ₹999+.</p>
               </div>
               <div class="store-contact text-sm text-slate-600">
                 <p>Curated with love by <strong>Spring Blossoms Florist</strong>, Mehdipatnam Studio, Hyderabad.</p>
-                <p>Need custom flowers? Call our florist studio directly: <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a></p>
+                <p>${productIntent.isPlant ? 'Need custom planters, plant duos, or gift hampers? Explore <a href="/shop/plants">Plants Online</a> or call our studio:' : 'Need custom flowers? Call our florist studio directly:'} <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a></p>
               </div>
             </div>
           </article>
@@ -2105,27 +2154,114 @@ const renderCrawlerHtml = async (reqPath) => {
   }
 
   // ── 4. CATEGORY / COLLECTION PAGE ────────────────────────────────
-  else if (cleanPath.startsWith('/shop') || cleanPath.startsWith('/occasions') || cleanPath === '/cakes' || cleanPath === '/combos' || cleanPath.length > 1) {
+  else if (cleanPath.startsWith('/shop') || cleanPath.startsWith('/occasions') || cleanPath === '/cakes' || cleanPath === '/combos' || cleanPath === '/plants' || cleanPath.length > 1) {
     const segments = cleanPath.split('/').filter(Boolean);
     const candidateSlug = segments[segments.length - 1];
 
-    let category = await Category.findOne({
-      $or: [
-        { slug: candidateSlug },
-        { categoryUrl: cleanPath },
-        { categoryUrl: `/${candidateSlug}` }
-      ]
-    });
+    const PLANT_SSR_CONFIGS = {
+      'plants': {
+        title: 'Buy Plants Online in Hyderabad | Spring Blossoms Florist',
+        description: 'Buy live plants online from Spring Blossoms Florist. Explore indoor plants, outdoor plants, jade plants and money plants with delivery in Hyderabad.',
+        h1: 'Buy Plants Online in Hyderabad',
+        canonicalPath: '/shop/plants',
+        name: 'Plants',
+        h2s: [
+          { h2: 'Explore Our Indoor and Outdoor Plants', body: 'Discover vibrant indoor and outdoor plants curated at our Hyderabad online plants nursery in ceramic, terracotta, panda, and gold-tone metal planters.' },
+          { h2: 'Buy Live Plants Online', body: 'Buying plants online today is easier with hand-inspected live plants delivered across Hyderabad and Secunderabad from our local Mehdipatnam studio.' },
+          { h2: 'Discover Jade, Money and Aglaonema Plants', body: 'Browse easy-care jade plants, trailing money plants, patterned Birkin and Red Aglaonema plants, bonsai plants, peace lilies, and snake plants.' },
+          { h2: 'Beautiful Plant Duos for Every Space', body: 'Elevate tabletops and gift hampers with curated plants duo sets, including red aglaonema plants duo and copper green plants duo pairings.' },
+          { h2: 'Find the Right Plants for Your Home', body: 'The right plants can instantly elevate any room—match sunlight, watering routine, and the size of the plants to your desk, living room, or balcony.' },
+          { h2: 'Order Plants Online from SBF', body: 'Enjoy same-day hand delivery across Hyderabad & Secunderabad with complimentary standard delivery on orders ₹999+ and first orders.' }
+        ]
+      },
+      'indoor-plants': {
+        title: 'Indoor Plants Online in Hyderabad | Spring Blossoms Florist',
+        description: 'Buy indoor plants online in Hyderabad from Spring Blossoms Florist. Explore jade plants, money plants, aglaonema, snake plants and peace lilies.',
+        h1: 'Indoor Plants Online in Hyderabad',
+        canonicalPath: '/shop/indoor-plants',
+        name: 'Indoor Plants',
+        h2s: [
+          { h2: 'Low-Maintenance Indoor Plants for Homes & Offices', body: 'Choose hardy money plants, snake plants, peace lilies, aglaonema plants, and jade plants curated for Indian interiors.' },
+          { h2: 'Choosing the Right Size of the Plants for Indoor Styling', body: 'Match tabletop 4–6 inch planters to desks and medium ceramic or gold-tone metal planters to living room consoles.' }
+        ]
+      },
+      'outdoor-plants': {
+        title: 'Outdoor Plants Online in Hyderabad | Spring Blossoms Florist',
+        description: 'Buy outdoor plants online in Hyderabad from Spring Blossoms Florist. Discover sun-loving balcony, patio, and garden green plants delivered fresh.',
+        h1: 'Outdoor Plants Online in Hyderabad',
+        canonicalPath: '/shop/outdoor-plants',
+        name: 'Outdoor Plants',
+        h2s: [
+          { h2: 'Sun-Friendly Outdoor Plants for Balconies & Gardens', body: 'Nursery-acclimated outdoor green plants suited for sunlit Hyderabad balconies, verandahs, and patios.' },
+          { h2: 'Caring for Outdoor Plants in Hyderabad Climate', body: 'Use well-draining planters and regular morning watering to keep balcony and garden foliage thriving.' }
+        ]
+      },
+      'garden-plants': {
+        title: 'Outdoor & Garden Plants in Hyderabad | Spring Blossoms Florist',
+        description: 'Shop outdoor and garden plants online in Hyderabad at Spring Blossoms Florist. Fresh green plants for balconies, terraces, and home gardens.',
+        h1: 'Outdoor & Garden Plants in Hyderabad',
+        canonicalPath: '/shop/outdoor-plants',
+        name: 'Garden Plants',
+        h2s: [
+          { h2: 'Garden & Balcony Plants Delivered Fresh', body: 'Fresh outdoor and garden green plants delivered across Hyderabad and Secunderabad.' }
+        ]
+      },
+      'live-plants': {
+        title: 'Buy Live Plants Online in Hyderabad | SBF Plants Nursery',
+        description: 'Buy live plants online from Spring Blossoms Florist\'s Hyderabad plants nursery. Fresh indoor, outdoor, jade, money & bonsai plants delivered.',
+        h1: 'Buy Live Plants Online in Hyderabad',
+        canonicalPath: '/shop/live-plants',
+        name: 'Live Plants',
+        h2s: [
+          { h2: 'Fresh Live Plants Straight from Our Local Nursery Selection', body: 'Every potted live plant is hydrated, groomed, and hand-delivered across Hyderabad & Secunderabad.' },
+          { h2: 'Why Order Online Plants from Spring Blossoms Florist?', body: 'Local Mehdipatnam studio preparation avoids courier stress so fresh plants arrive upright and gift-ready.' }
+        ]
+      },
+      'succulents': {
+        title: 'Buy Jade & Succulent Plants Online | Spring Blossoms Florist',
+        description: 'Order jade plants and tabletop succulents online in Hyderabad from Spring Blossoms Florist. Easy-care desk planters ideal for birthday and housewarming gifts.',
+        h1: 'Jade & Succulent Plants Online',
+        canonicalPath: '/shop/succulents',
+        name: 'Succulents & Jade Plants',
+        h2s: [
+          { h2: 'Jade Plants & Tabletop Succulents for Gifting', body: 'Compact jade plants and easy-care succulents in ceramic and themed planters for desks, birthdays, and housewarmings.' }
+        ]
+      },
+      'air-purifying': {
+        title: 'Air-Purifying Indoor Plants Online | Spring Blossoms Florist',
+        description: 'Shop air-purifying indoor plants online in Hyderabad at Spring Blossoms Florist. Explore snake plants, peace lilies, money plants and aglaonema greens.',
+        h1: 'Air-Purifying Indoor Plants Online',
+        canonicalPath: '/shop/air-purifying',
+        name: 'Air-Purifying Plants',
+        h2s: [
+          { h2: 'Popular Air-Purifying Plants for Bedrooms & Offices', body: 'Discover snake plants, peace lilies, money plants, and aglaonema foliage styled in contemporary planters.' }
+        ]
+      }
+    };
+
+    const plantSsr = PLANT_SSR_CONFIGS[candidateSlug];
+
+    let category = null;
     let occasion = null;
+    try {
+      category = await Category.findOne({
+        $or: [
+          { slug: candidateSlug },
+          { categoryUrl: cleanPath },
+          { categoryUrl: `/${candidateSlug}` }
+        ]
+      });
+      if (!category) {
+        occasion = await Occasion.findOne({ slug: candidateSlug });
+      }
+    } catch (e) {}
 
-    if (!category) {
-      occasion = await Occasion.findOne({ slug: candidateSlug });
-    }
-
-    if (category || occasion) {
-      const entityName = category ? category.name : occasion.name;
-      const entityDesc = (category ? (category.metaDescription || category.description) : occasion.description) ||
-        `Explore handcrafted ${entityName} floral arrangements, bouquets, and gift sets from Spring Blossoms Florist in Hyderabad.`;
+    if (plantSsr || category || occasion) {
+      const entityName = plantSsr ? plantSsr.name : (category ? category.name : occasion.name);
+      const entityDesc = plantSsr
+        ? plantSsr.description
+        : ((category ? (category.metaDescription || category.description) : occasion.description) ||
+          `Explore handcrafted ${entityName} floral arrangements, bouquets, and gift sets from Spring Blossoms Florist in Hyderabad.`);
 
       const categoryH1Map = {
         'bouquets': 'Flower Bouquets in Hyderabad',
@@ -2137,65 +2273,149 @@ const renderCrawlerHtml = async (reqPath) => {
         'lilies': 'Lily Flowers and Bouquets',
         'flower-baskets': 'Flower Baskets for Special Occasions',
         'baskets': 'Flower Baskets for Special Occasions',
-        'hydrangea': 'Hydrangea Flower Bouquets in Hyderabad'
+        'hydrangea': 'Hydrangea Flower Bouquets in Hyderabad',
+        'plants': 'Buy Plants Online in Hyderabad',
+        'indoor-plants': 'Indoor Plants Online in Hyderabad',
+        'outdoor-plants': 'Outdoor Plants Online in Hyderabad',
+        'live-plants': 'Buy Live Plants Online in Hyderabad'
       };
-      const pageH1 = categoryH1Map[candidateSlug] || `${entityName} in Hyderabad`;
+      const pageH1 = plantSsr ? plantSsr.h1 : (categoryH1Map[candidateSlug] || `${entityName} in Hyderabad`);
 
-      pageTitle = (category && (category.metaTitle || category.seoTitle))
-        ? (category.metaTitle || category.seoTitle)
-        : `${entityName} Delivery in Hyderabad | Spring Blossoms Florist`;
-      metaDescription = (category && (category.metaDescription || category.seoDescription))
-        ? (category.metaDescription || category.seoDescription)
-        : entityDesc;
-      canonicalUrl = `${SITE_URL}${cleanPath}`;
+      pageTitle = plantSsr
+        ? plantSsr.title
+        : ((category && (category.metaTitle || category.seoTitle))
+          ? (category.metaTitle || category.seoTitle)
+          : `${entityName} Delivery in Hyderabad | Spring Blossoms Florist`);
+      metaDescription = plantSsr
+        ? plantSsr.description
+        : ((category && (category.metaDescription || category.seoDescription))
+          ? (category.metaDescription || category.seoDescription)
+          : entityDesc);
+      canonicalUrl = plantSsr ? `${SITE_URL}${plantSsr.canonicalPath}` : `${SITE_URL}${cleanPath}`;
+
+      const breadcrumbList = [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+        { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` }
+      ];
+      if (plantSsr && candidateSlug !== 'plants') {
+        breadcrumbList.push({ '@type': 'ListItem', position: 3, name: 'Plants', item: `${SITE_URL}/shop/plants` });
+        breadcrumbList.push({ '@type': 'ListItem', position: 4, name: entityName, item: canonicalUrl });
+      } else {
+        breadcrumbList.push({ '@type': 'ListItem', position: 3, name: entityName, item: canonicalUrl });
+      }
 
       const breadcrumbSchema = {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-          { '@type': 'ListItem', position: 2, name: 'Collections', item: `${SITE_URL}/shop` },
-          { '@type': 'ListItem', position: 3, name: entityName, item: canonicalUrl }
-        ]
+        itemListElement: breadcrumbList
       };
       structuredData.push(breadcrumbSchema);
 
-      // Fetch sample products for this category to render crawlable links
+      // Fetch sample products for this category to render crawlable links & ItemList JSON-LD
       let products = [];
       try {
-        products = await Product.find({
-          hidden: { $ne: true },
-          $or: [
-            { category: entityName },
-            { category: category ? category._id : null },
-            { tags: entityName }
-          ]
-        }).limit(12);
+        const prisma = require('../config/prisma');
+        const rows = await prisma.product.findMany({
+          where: {
+            isVisible: true,
+            approvalStatus: 'approved',
+            categories: {
+              some: {
+                category: {
+                  OR: [
+                    ...(category && (category._id || category.id) ? [{ id: category._id || category.id }] : []),
+                    { slug: { equals: candidateSlug, mode: 'insensitive' } },
+                    { name: { equals: entityName, mode: 'insensitive' } }
+                  ]
+                }
+              }
+            }
+          },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            price: true,
+            images: {
+              select: { url: true },
+              orderBy: { isPrimary: 'desc' },
+              take: 1
+            }
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 12
+        });
+        products = rows.map(r => ({
+          _id: r.id,
+          slug: r.slug,
+          title: r.name,
+          price: Number(r.price || 0),
+          images: r.images.map(img => img.url)
+        }));
       } catch (e) {}
+
+      if (products.length > 0) {
+        structuredData.push({
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: pageH1,
+          url: canonicalUrl,
+          numberOfItems: products.length,
+          itemListElement: products.map((p, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            url: `${SITE_URL}/product/${p.slug || p._id}`,
+            name: p.title
+          }))
+        });
+      }
 
       bodyContent = `
         <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
           <nav aria-label="Breadcrumb" class="text-sm mb-4">
-            <a href="/">Home</a> &gt; <a href="/shop">Shop</a> &gt; <span>${escapeHtml(entityName)}</span>
+            <a href="/">Home</a> &gt; <a href="/shop">Shop</a>${plantSsr && candidateSlug !== 'plants' ? ' &gt; <a href="/shop/plants">Plants</a>' : ''} &gt; <span>${escapeHtml(entityName)}</span>
           </nav>
           <header class="mb-8">
             <h1 class="text-3xl font-extrabold text-slate-900 mb-3">${escapeHtml(pageH1)}</h1>
             <p class="text-slate-700 leading-relaxed">${escapeHtml(metaDescription)}</p>
           </header>
-          <section class="products-grid">
-            <h2 class="text-2xl font-bold text-slate-800 mb-4">Available ${escapeHtml(entityName)} Arrangements</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-              ${products.map(p => `
-                <article class="product-card border border-slate-200 rounded-xl p-4">
-                  <a href="/product/${p._id}" class="block">
-                    <img src="${p.images && p.images[0] ? escapeHtml(p.images[0]) : ogImage}" alt="${escapeHtml(p.title)}" class="w-full h-48 object-cover rounded-lg mb-3" loading="lazy" />
-                    <h3 class="font-bold text-slate-900 text-base hover:text-rose-600">${escapeHtml(p.title)}</h3>
-                    <p class="text-rose-600 font-bold mt-1">₹${p.price}</p>
-                  </a>
-                </article>
+          ${plantSsr ? `
+            <nav aria-label="Plant collections" class="flex flex-wrap gap-3 mb-8 text-sm font-semibold">
+              <a href="/shop/plants">All Plants Online</a>
+              <a href="/shop/indoor-plants">Indoor Plants</a>
+              <a href="/shop/outdoor-plants">Outdoor Plants</a>
+              <a href="/shop/live-plants">Buy Live Plants Online</a>
+              <a href="/shop/succulents">Succulents &amp; Jade Plants</a>
+              <a href="/shop/air-purifying">Air-Purifying Plants</a>
+              <a href="/shop/combos">Gift Combos &amp; Hampers</a>
+              <a href="/flower-delivery-hyderabad">Hyderabad Delivery</a>
+              <a href="/flower-delivery-secunderabad">Secunderabad Delivery</a>
+            </nav>
+            <div class="space-y-6 mb-10">
+              ${plantSsr.h2s.map(sec => `
+                <section>
+                  <h2 class="text-2xl font-bold text-slate-900 mb-2">${escapeHtml(sec.h2)}</h2>
+                  <p class="text-slate-700 leading-relaxed">${escapeHtml(sec.body)}</p>
+                </section>
               `).join('')}
             </div>
-          </section>
+          ` : ''}
+          ${products.length > 0 ? `
+            <section class="products-grid">
+              <h2 class="text-2xl font-bold text-slate-800 mb-4">Available ${escapeHtml(entityName)}</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                ${products.map(p => `
+                  <article class="product-card border border-slate-200 rounded-xl p-4">
+                    <a href="/product/${p.slug || p._id}" class="block">
+                      <img src="${p.images && p.images[0] ? escapeHtml(p.images[0]) : ogImage}" alt="${escapeHtml(p.title)}" class="w-full h-48 object-cover rounded-lg mb-3" width="400" height="400" loading="lazy" />
+                      <h3 class="font-bold text-slate-900 text-base hover:text-rose-600">${escapeHtml(p.title)}</h3>
+                      <p class="text-rose-600 font-bold mt-1">₹${p.price}</p>
+                    </a>
+                  </article>
+                `).join('')}
+              </div>
+            </section>
+          ` : ''}
         </div>
       `;
     }
@@ -2295,6 +2515,9 @@ const renderCrawlerHtml = async (reqPath) => {
             <li><a href="/carnation" class="hover:text-rose-600">Carnations</a></li>
             <li><a href="/cakes" class="hover:text-rose-600">Cakes</a></li>
             <li><a href="/combos" class="hover:text-rose-600">Flower &amp; Cake Combos</a></li>
+            <li><a href="/shop/plants" class="hover:text-rose-600">Plants Online</a></li>
+            <li><a href="/shop/indoor-plants" class="hover:text-rose-600">Indoor Plants</a></li>
+            <li><a href="/shop/outdoor-plants" class="hover:text-rose-600">Outdoor Plants</a></li>
             <li><a href="/sunflowers" class="hover:text-rose-600">Sunflowers</a></li>
             <li><a href="/lilies" class="hover:text-rose-600">Lilies</a></li>
             <li><a href="/flower-baskets" class="hover:text-rose-600">Flower Baskets</a></li>
@@ -2361,9 +2584,17 @@ const renderCrawlerHtml = async (reqPath) => {
               <a href="/flower-baskets" class="px-3 py-1.5 bg-white border border-purple-200 rounded-lg text-purple-700">Flower Baskets</a>
             </div>
           </div>
+          <div class="p-6 bg-emerald-50/40 rounded-2xl border border-emerald-100">
+            <h2 class="text-2xl font-bold text-slate-900 mb-2">Buy Live Indoor &amp; Outdoor Plants Online in Hyderabad</h2>
+            <p class="text-slate-600 text-sm leading-relaxed mb-3">Explore jade plants, money plants, aglaonema plants, bonsai, snake plants, and peace lilies from our local Hyderabad plants nursery with thoughtful decorative planters.</p>
+            <div class="flex flex-wrap gap-3 text-xs font-semibold">
+              <a href="/shop/plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">All Plants Online</a>
+              <a href="/shop/indoor-plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">Indoor Plants</a>
+              <a href="/shop/outdoor-plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">Outdoor Plants</a>
+              <a href="/shop/live-plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">Buy Live Plants</a>
+            </div>
+          </div>
         </section>
-
-        <!-- Featured Products Collection -->
         <section class="featured-products mb-16">
           <h2 class="text-2xl font-bold text-slate-900 mb-6 text-center">Bestselling Bouquets &amp; Arrangements</h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
