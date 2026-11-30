@@ -1505,6 +1505,7 @@ const renderCrawlerHtml = async (reqPath) => {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           ${posts.map(p => `
             <article class="p-5 border border-slate-200 rounded-2xl bg-white">
+              ${(p.coverImage || p.featuredImage) ? `<a href="/blog/${escapeHtml(p.slug)}" class="block mb-3"><img src="${escapeHtml(p.coverImage || p.featuredImage)}" alt="${escapeHtml(p.imageAlt || p.title)}" class="w-full h-48 object-cover rounded-xl" width="640" height="360" loading="lazy" /></a>` : ''}
               <span class="text-xs font-bold text-rose-600 uppercase">${escapeHtml(p.category)}</span>
               <h2 class="text-xl font-bold text-slate-900 mt-1 mb-2">
                 <a href="/blog/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a>
@@ -1565,7 +1566,8 @@ const renderCrawlerHtml = async (reqPath) => {
             <header class="mb-8">
               <span class="text-xs font-bold text-rose-600 uppercase">${escapeHtml(post.category)}</span>
               <h1 class="text-3xl font-extrabold text-slate-900 mt-1 mb-3">${escapeHtml(post.title)}</h1>
-              <p class="text-slate-600 text-base leading-relaxed">${escapeHtml(post.excerpt)}</p>
+              <p class="text-slate-600 text-base leading-relaxed mb-4">${escapeHtml(post.excerpt)}</p>
+              ${(post.coverImage || post.featuredImage) ? `<img src="${escapeHtml(post.coverImage || post.featuredImage)}" alt="${escapeHtml(post.imageAlt || post.title)}" class="w-full rounded-2xl object-cover" width="1280" height="720" />` : ''}
             </header>
             <div class="space-y-6">
               ${(post.sections || []).map(sec => `

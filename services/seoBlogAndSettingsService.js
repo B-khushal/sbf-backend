@@ -42,6 +42,32 @@ const DEFAULT_GLOBAL_SEO_SETTINGS = {
   updatedAt: new Date().toISOString()
 };
 
+const BLOG_CLOUDINARY_IMAGES = {
+  'blog-rose-colors-guide': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058428/sbf-blogs/blog-rose-colors-guide.jpg',
+  'blog-tulips-guide-india': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058433/sbf-blogs/blog-tulips-guide-india.jpg',
+  'blog-orchid-care-gifting': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058436/sbf-blogs/blog-orchid-care-gifting.jpg',
+  'blog-lisianthus-hydrangea-luxury-guide': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058440/sbf-blogs/blog-lisianthus-hydrangea-luxury-guide.jpg',
+  'blog-keep-cut-flowers-fresh': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058443/sbf-blogs/blog-keep-cut-flowers-fresh.jpg',
+  'blog-birthday-anniversary-gifting-guide': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058445/sbf-blogs/blog-birthday-anniversary-gifting-guide.jpg',
+  'blog-flower-and-cake-combos-midnight': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058447/sbf-blogs/blog-flower-and-cake-combos-midnight.jpg',
+  'blog-fragrant-indian-blooms-guide': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058449/sbf-blogs/blog-fragrant-indian-blooms-guide.jpg',
+  'blog-office-desk-flowers-plants': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058450/sbf-blogs/blog-office-desk-flowers-plants.jpg',
+  'blog-hyderabad-secunderabad-delivery-guide': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058452/sbf-blogs/blog-hyderabad-secunderabad-delivery-guide.jpg',
+  'blog-famous-indian-flowers-ketaki-kanakambaram-brahma-kamal': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058453/sbf-blogs/blog-famous-indian-flowers-ketaki-kanakambaram-brahma-kamal.jpg',
+  'blog-dahlia-chrysanthemum-gerbera-ranunculus-india': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058454/sbf-blogs/blog-dahlia-chrysanthemum-gerbera-ranunculus-india.jpg',
+  'blog-flower-meanings-symbolism-gifting': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058456/sbf-blogs/blog-flower-meanings-symbolism-gifting.jpg'
+};
+
+const DEFAULT_BLOG_COVER_IMAGE = BLOG_CLOUDINARY_IMAGES['blog-rose-colors-guide'];
+
+const resolveBlogCoverImage = (post) => {
+  const existing = String(post?.coverImage || post?.featuredImage || '').trim();
+  if (existing && existing.startsWith('https://res.cloudinary.com/')) {
+    return existing;
+  }
+  return BLOG_CLOUDINARY_IMAGES[post?.id] || DEFAULT_BLOG_COVER_IMAGE;
+};
+
 const INITIAL_BLOG_POSTS = [
   {
     id: 'blog-rose-colors-guide',
@@ -52,7 +78,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-10-15T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '6 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-rose-colors-guide'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-rose-colors-guide'],
     imageAlt: 'Handcrafted red, pink, yellow, and white Dutch rose bouquets by Spring Blossoms Florist',
     isPublished: true,
     isFeatured: true,
@@ -124,7 +151,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-10-18T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '5 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-tulips-guide-india'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-tulips-guide-india'],
     imageAlt: 'Fresh pink, yellow, red, and white tulip bouquets online at Spring Blossoms Florist',
     isPublished: true,
     isFeatured: true,
@@ -183,7 +211,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-10-20T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '6 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-orchid-care-gifting'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-orchid-care-gifting'],
     imageAlt: 'Exotic purple dendrobium and cymbidium orchid bouquets by Spring Blossoms Florist',
     isPublished: true,
     isFeatured: true,
@@ -238,7 +267,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-10-22T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '5 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-lisianthus-hydrangea-luxury-guide'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-lisianthus-hydrangea-luxury-guide'],
     imageAlt: 'Lavender lisianthus eustoma and pastel hydrangea flower arrangement',
     isPublished: true,
     isFeatured: false,
@@ -294,7 +324,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-10-25T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '5 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-keep-cut-flowers-fresh'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-keep-cut-flowers-fresh'],
     imageAlt: 'Fresh cut flower bouquet in glass vase with care instructions',
     isPublished: true,
     isFeatured: false,
@@ -356,7 +387,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-10-27T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '6 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-birthday-anniversary-gifting-guide'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-birthday-anniversary-gifting-guide'],
     imageAlt: 'Birthday and anniversary flower bouquets and cake combos',
     isPublished: true,
     isFeatured: true,
@@ -407,7 +439,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-10-29T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '5 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-flower-and-cake-combos-midnight'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-flower-and-cake-combos-midnight'],
     imageAlt: 'Red roses bouquet with Belgian chocolate truffle cake and Ferrero Rocher combo',
     isPublished: true,
     isFeatured: false,
@@ -458,7 +491,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-11-01T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '6 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-fragrant-indian-blooms-guide'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-fragrant-indian-blooms-guide'],
     imageAlt: 'Fragrant oriental lilies, chrysanthemums, and Indian heritage blooms',
     isPublished: true,
     isFeatured: false,
@@ -513,7 +547,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-11-03T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '5 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-office-desk-flowers-plants'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-office-desk-flowers-plants'],
     imageAlt: 'Elegant glass vase flower arrangement and indoor plants for office desks',
     isPublished: true,
     isFeatured: false,
@@ -563,7 +598,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-11-05T09:00:00.000Z',
     updatedAt: '2026-11-08T10:00:00.000Z',
     readTime: '6 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-hyderabad-secunderabad-delivery-guide'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-hyderabad-secunderabad-delivery-guide'],
     imageAlt: 'Same day and midnight flower and cake delivery across Hyderabad and Secunderabad',
     isPublished: true,
     isFeatured: true,
@@ -618,7 +654,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-11-06T09:00:00.000Z',
     updatedAt: '2026-11-10T10:00:00.000Z',
     readTime: '8 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-famous-indian-flowers-ketaki-kanakambaram-brahma-kamal'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-famous-indian-flowers-ketaki-kanakambaram-brahma-kamal'],
     imageAlt: 'Traditional Indian flowers including Jasmine, Kanakambaram, Brahma Kamal, and Marigold floral decor',
     isPublished: true,
     isFeatured: true,
@@ -691,7 +728,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-11-07T09:00:00.000Z',
     updatedAt: '2026-11-10T10:00:00.000Z',
     readTime: '7 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-dahlia-chrysanthemum-gerbera-ranunculus-india'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-dahlia-chrysanthemum-gerbera-ranunculus-india'],
     imageAlt: 'Peach and yellow dahlia, white ranunculus, red chrysanthemums, and gerbera bouquets in India',
     isPublished: true,
     isFeatured: false,
@@ -755,7 +793,8 @@ const INITIAL_BLOG_POSTS = [
     publishedAt: '2026-11-08T09:00:00.000Z',
     updatedAt: '2026-11-10T10:00:00.000Z',
     readTime: '7 min read',
-    coverImage: '/images/hero-flower-shop.jpg',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-flower-meanings-symbolism-gifting'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-flower-meanings-symbolism-gifting'],
     imageAlt: 'Luxury bouquet of roses, lilies, orchids, and hydrangea illustrating flower meanings and symbolism',
     isPublished: true,
     isFeatured: true,
@@ -889,17 +928,30 @@ const getAllBlogPosts = async (includeDrafts = false, forceRefresh = false) => {
     let posts = [];
     if (record && Array.isArray(record.data) && record.data.length > 0) {
       posts = [...record.data];
-      let addedNewInitial = false;
+      let needsSync = false;
       for (const initPost of INITIAL_BLOG_POSTS) {
         const exists = posts.some(
           (p) => p.id === initPost.id || String(p.slug || '').toLowerCase() === String(initPost.slug || '').toLowerCase()
         );
         if (!exists) {
           posts.push(initPost);
-          addedNewInitial = true;
+          needsSync = true;
         }
       }
-      if (addedNewInitial) {
+      // Guarantee every blog post uses a valid Cloudinary image URL (never broken /images/hero-flower-shop.jpg)
+      posts = posts.map((p) => {
+        const resolvedImg = resolveBlogCoverImage(p);
+        if (p.coverImage !== resolvedImg || p.featuredImage !== resolvedImg) {
+          needsSync = true;
+          return {
+            ...p,
+            coverImage: resolvedImg,
+            featuredImage: resolvedImg
+          };
+        }
+        return p;
+      });
+      if (needsSync) {
         await prisma.setting.upsert({
           where: { key: BLOG_POSTS_SETTING_KEY },
           update: { data: posts },
@@ -911,7 +963,10 @@ const getAllBlogPosts = async (includeDrafts = false, forceRefresh = false) => {
         });
       }
     } else {
-      posts = INITIAL_BLOG_POSTS;
+      posts = INITIAL_BLOG_POSTS.map((p) => {
+        const resolvedImg = resolveBlogCoverImage(p);
+        return { ...p, coverImage: resolvedImg, featuredImage: resolvedImg };
+      });
       await prisma.setting.upsert({
         where: { key: BLOG_POSTS_SETTING_KEY },
         update: { data: posts },
@@ -975,7 +1030,8 @@ const createOrUpdateBlogPost = async (postData, existingId = null) => {
     publishedAt: postData.publishedAt || nowIso,
     updatedAt: nowIso,
     readTime: postData.readTime || '5 min read',
-    coverImage: postData.coverImage || '/images/hero-flower-shop.jpg',
+    coverImage: postData.coverImage || postData.featuredImage || DEFAULT_BLOG_COVER_IMAGE,
+    featuredImage: postData.featuredImage || postData.coverImage || DEFAULT_BLOG_COVER_IMAGE,
     imageAlt: postData.imageAlt || `${title} - Spring Blossoms Florist`,
     isPublished: postData.isPublished !== undefined ? Boolean(postData.isPublished) : true,
     isFeatured: Boolean(postData.isFeatured),
