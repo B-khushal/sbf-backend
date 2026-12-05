@@ -91,24 +91,24 @@ const formatW3cDate = (date) => {
   }
 };
 
-// Authoritative list of canonical public static & location pages
-// Excludes auth-protected (/vendors-consent) and robots-disallowed (/vendor/register) routes
+// Authoritative list of canonical public static & location pages (no trailing slash except root /)
+// Excludes auth-protected (/vendors-consent) and non-indexable utility/private routes
 const STATIC_PAGE_DEFS = [
-  { path: '/', lastmod: '2026-11-14' },
-  { path: '/shop/', lastmod: '2026-11-14' },
-  { path: '/blog/', lastmod: '2026-11-14' },
-  { path: '/flower-delivery-hyderabad/', lastmod: '2026-11-14' },
-  { path: '/flower-delivery-secunderabad/', lastmod: '2026-11-14' },
-  { path: '/valentine-special/', lastmod: '2026-11-14' },
-  { path: '/valentine-shop/', lastmod: '2026-11-14' },
-  { path: '/about/', lastmod: '2026-11-14' },
-  { path: '/contact/', lastmod: '2026-11-14' },
-  { path: '/shipping/', lastmod: '2026-11-14' },
-  { path: '/privacy/', lastmod: '2026-11-14' },
-  { path: '/terms/', lastmod: '2026-11-14' },
-  { path: '/refund-policy/', lastmod: '2026-11-14' },
-  { path: '/cancellation-policy/', lastmod: '2026-11-14' },
-  { path: '/faq/', lastmod: '2026-11-14' }
+  { path: '/', lastmod: '2026-12-05' },
+  { path: '/shop', lastmod: '2026-12-05' },
+  { path: '/blog', lastmod: '2026-12-05' },
+  { path: '/flower-delivery-hyderabad', lastmod: '2026-12-05' },
+  { path: '/flower-delivery-secunderabad', lastmod: '2026-12-05' },
+  { path: '/valentine-special', lastmod: '2026-11-14' },
+  { path: '/valentine-shop', lastmod: '2026-11-14' },
+  { path: '/about', lastmod: '2026-12-05' },
+  { path: '/contact', lastmod: '2026-12-05' },
+  { path: '/shipping', lastmod: '2026-12-05' },
+  { path: '/privacy', lastmod: '2026-12-05' },
+  { path: '/terms', lastmod: '2026-12-05' },
+  { path: '/refund-policy', lastmod: '2026-12-05' },
+  { path: '/cancellation-policy', lastmod: '2026-12-05' },
+  { path: '/faq', lastmod: '2026-12-05' }
 ];
 
 // Reserved static paths to prevent duplicate category inclusion
@@ -127,6 +127,17 @@ const normalizeCanonicalCategoryPath = (cat) => {
   // Plants redirects from /plants to canonical /shop/plants in App.tsx
   if (cat.slug === 'plants' || cat.categoryUrl === '/plants') {
     return '/shop/plants';
+  }
+
+  // Deduplicate known category aliases to their canonical URL
+  const aliasCanonicalMap = {
+    baskets: '/flower-baskets',
+    'chocolate-bouquet': '/chocolate-bouquets',
+    'cake-flower-combos': '/combos',
+    'garden-plants': '/shop/outdoor-plants'
+  };
+  if (cat.slug && aliasCanonicalMap[cat.slug]) {
+    return aliasCanonicalMap[cat.slug];
   }
 
   let cleanPath = cat.categoryUrl;
@@ -235,21 +246,21 @@ const buildCanonicalOccasionItems = async () => {
   const seenUrls = new Set();
   const items = [];
 
-  // Primary Occasions Hub
-  const baseOccUrl = `${SITE_URL}/occasions/`;
+  // Primary Occasions Hub (no trailing slash to match canonical)
+  const baseOccUrl = `${SITE_URL}/occasions`;
   seenUrls.add(baseOccUrl);
   items.push({
     id: 'hub',
     name: 'All Occasions Directory Hub',
     slug: 'occasions',
     url: baseOccUrl,
-    lastmod: '2026-11-14',
+    lastmod: '2026-12-05',
     isHub: true
   });
 
   for (const occ of occasions) {
     if (!occ.slug) continue;
-    const occUrl = `${SITE_URL}/occasions/${occ.slug}/`;
+    const occUrl = `${SITE_URL}/occasions/${occ.slug}`;
     if (seenUrls.has(occUrl)) continue;
     seenUrls.add(occUrl);
 
@@ -1397,65 +1408,64 @@ const renderSitemapUiHtml = async (type = 'index') => {
 </html>`;
 };
 
-// Generate standard robots.txt
+// Generate clean, SEO-friendly robots.txt for the main storefront (https://sbflorist.in)
 const generateRobotsTxt = () => {
   return `# Robots.txt for Spring Blossoms Florist (https://sbflorist.in)
 User-agent: *
-
-# ── Allow Indexable Public Routes ───────────────────
 Allow: /
-Allow: /shop
-Allow: /shop/
-Allow: /blog
-Allow: /blog/
-Allow: /flower-delivery-hyderabad
-Allow: /flower-delivery-hyderabad/
-Allow: /flower-delivery-secunderabad
-Allow: /flower-delivery-secunderabad/
-Allow: /bouquets
-Allow: /roses
-Allow: /premium-roses
-Allow: /tulips
-Allow: /orchids
-Allow: /lavender-lisianthus
-Allow: /carnation
-Allow: /vase
-Allow: /cakes
-Allow: /combos
-Allow: /sunflowers
-Allow: /lilies
-Allow: /flower-baskets
-Allow: /hydrangea
-Allow: /occasions/
-Allow: /product/
-Allow: /products/
-Allow: /valentine-special
-Allow: /valentine-shop
-Allow: /valentine-product/
-Allow: /about
-Allow: /about/
-Allow: /contact
-Allow: /contact/
-Allow: /terms
-Allow: /privacy
-Allow: /shipping
-Allow: /refund-policy
-Allow: /cancellation-policy
-Allow: /faq
-Allow: /llms.txt
 
-# ── Disallow Private Admin, Vendor, and API Routes ──
+# Private back-office & non-public API paths
+# Auth, cart, checkout, profile & vendor signup pages remain crawlable with
+# X-Robots-Tag & meta robots noindex, nofollow so Google cleanly drops them
+# without "Indexed, though blocked by robots.txt" warnings.
 Disallow: /admin/
-Disallow: /vendor/
+Disallow: /dashboard/
 Disallow: /marketing/
 Disallow: /api/
 
-# ── Sitemap Index and Child Sitemaps ────────────────
 Sitemap: ${SITE_URL}/sitemap.xml
-Sitemap: ${SITE_URL}/sitemap-pages.xml
-Sitemap: ${SITE_URL}/sitemap-categories.xml
-Sitemap: ${SITE_URL}/sitemap-occasions.xml
-Sitemap: ${SITE_URL}/sitemap-products.xml
+`;
+};
+
+// Generate robots.txt for the API subdomain (https://api.sbflorist.in)
+// Allows Googlebot WRS to fetch public read-only storefront catalog JSON while
+// X-Robots-Tag: noindex, nofollow prevents api.sbflorist.in URLs from indexing.
+const generateApiRobotsTxt = () => {
+  return `# Robots.txt for Spring Blossoms Florist API (https://api.sbflorist.in)
+User-agent: *
+Allow: /api/products
+Allow: /api/categories
+Allow: /api/occasions
+Allow: /api/collections
+Allow: /api/faqs
+Allow: /api/offers
+Allow: /api/reviews
+Allow: /api/settings
+Allow: /api/seo/global-settings
+Allow: /api/seo/blogs
+Allow: /api/seo/sitemap-data
+Allow: /api/seo/valentine-calendar
+Allow: /api/social-feed
+Allow: /api/homepage-videos
+Allow: /api/addons
+Allow: /api/valentine
+Allow: /api/seasonal-campaigns
+Allow: /api/delivery
+Allow: /uploads/
+
+Disallow: /api/admin/
+Disallow: /api/auth/
+Disallow: /api/cart/
+Disallow: /api/orders/
+Disallow: /api/users/
+Disallow: /api/staff/
+Disallow: /api/dashboard/
+Disallow: /api/marketing/
+Disallow: /api/analytics/
+Disallow: /api/notifications/
+Disallow: /api/wishlist/
+Disallow: /api/vendors/
+Disallow: /api/uploads/
 `;
 };
 
@@ -1638,7 +1648,9 @@ const renderCrawlerHtml = async (reqPath) => {
 
       pageTitle = existingSeo.seoTitle || existingSeo.metaTitle || generatedSeo.seoTitle;
       metaDescription = existingSeo.metaDescription || existingSeo.seoDescription || generatedSeo.metaDescription;
-      canonicalUrl = existingSeo.canonicalUrl || `${SITE_URL}/product/${product.slug || product._id}`;
+      canonicalUrl = (existingSeo.isManual && existingSeo.canonicalUrl)
+        ? existingSeo.canonicalUrl
+        : `${SITE_URL}/product/${product._id}`;
       ogType = 'product';
 
       const primaryImg = (product.images && product.images[0]) || ogImage;
@@ -1762,7 +1774,9 @@ const renderCrawlerHtml = async (reqPath) => {
               <h1 class="text-3xl font-extrabold text-slate-900 mb-2">${escapeHtml(productH1)}</h1>
               <p class="text-2xl font-bold text-rose-600 mb-4">₹${finalPrice} <span class="text-sm font-normal text-slate-500">Inclusive of all taxes</span></p>
               <div class="description text-slate-700 leading-relaxed mb-6">
-                <p>${escapeHtml(metaDescription)}</p>
+                <p>${escapeHtml(product.description ? String(product.description).replace(/<[^>]+>/g, ' ').trim() : metaDescription)}</p>
+                ${Array.isArray(product.details) && product.details.length > 0 ? `<ul class="list-disc pl-5 mt-3 space-y-1">${product.details.slice(0, 8).map(d => `<li>${escapeHtml(String(d))}</li>`).join('')}</ul>` : ''}
+                ${Array.isArray(product.careInstructions) && product.careInstructions.length > 0 ? `<h2 class="text-lg font-bold text-slate-900 mt-4 mb-2">Care Instructions</h2><ul class="list-disc pl-5 space-y-1">${product.careInstructions.slice(0, 6).map(c => `<li>${escapeHtml(String(c))}</li>`).join('')}</ul>` : ''}
               </div>
               <div class="delivery-perks p-4 bg-rose-50 rounded-lg text-sm text-slate-800 mb-6">
                 <p><strong>✓ ${productIntent.isPlant ? 'Same-Day Live Plant Delivery Available:' : 'Same-Day Flower Delivery Available:'}</strong> Order before 6:00 PM for doorstep delivery today across Hyderabad &amp; Secunderabad.</p>
@@ -2155,6 +2169,90 @@ const renderCrawlerHtml = async (reqPath) => {
     `;
   }
 
+  // ── 3.8. CORE STATIC & POLICY PAGES (so SSR never falls back to homepage) ──
+  else if (['/shop', '/about', '/contact', '/shipping', '/refund-policy', '/cancellation-policy', '/privacy', '/terms'].includes(cleanPath)) {
+    const STATIC_SSR_CONTENT = {
+      '/shop': {
+        title: 'Shop Flowers, Bouquets, Cakes & Gifts Online | Spring Blossoms Florist',
+        description: 'Shop fresh flowers, handcrafted bouquets, celebration cakes, indoor plants, chocolates, and gift combos online at Spring Blossoms Florist in Hyderabad.',
+        h1: 'Shop Flowers, Bouquets, Cakes & Gifts Online',
+        body: 'Browse our complete Hyderabad catalog of Dutch rose bouquets, fragrant oriental lilies, orchids, tulips, freshly baked celebration cakes, indoor & outdoor live plants, chocolates, and curated gift combos with same-day and midnight delivery.'
+      },
+      '/about': {
+        title: 'About Spring Blossoms Florist | Trusted Hyderabad Florist Since 2006',
+        description: 'Learn about Spring Blossoms Florist in Mehdipatnam, Hyderabad—our floral craftsmanship since 2006, values, and same-day flower, cake, and plant delivery.',
+        h1: 'About Spring Blossoms Florist',
+        body: 'Founded in Hyderabad in 2006, Spring Blossoms Florist operates our floral design studio at Rethi Bowli Road, Mehdipatnam (500006). Our florists handcraft every rose bouquet, orchid arrangement, floral basket, and plant hamper fresh to order.'
+      },
+      '/contact': {
+        title: 'Contact Spring Blossoms Florist | Mehdipatnam, Hyderabad',
+        description: 'Contact Spring Blossoms Florist in Hyderabad for custom bouquets, event florals, cake combos, plant gifts, and order support. Call +91 99496 83222.',
+        h1: 'Contact Spring Blossoms Florist',
+        body: `Reach our Mehdipatnam, Hyderabad studio directly at ${PHONE_NUMBER} or email contact@sbflorist.in. Studio address: ${STUDIO_ADDRESS.streetAddress}, ${STUDIO_ADDRESS.addressLocality}, ${STUDIO_ADDRESS.addressRegion} ${STUDIO_ADDRESS.postalCode}. Open daily 8:00 AM – 11:00 PM.`
+      },
+      '/shipping': {
+        title: 'Flower & Gift Delivery Information | Spring Blossoms Florist',
+        description: 'Read our Hyderabad & Secunderabad flower, cake, and plant delivery policy, including same-day slots, midnight delivery, free delivery on ₹999+, and handling guidelines.',
+        h1: 'Flower & Gift Delivery Information',
+        body: 'Spring Blossoms Florist provides hand-delivered same-day standard delivery (order before 6:00 PM IST), fixed-time slots, and midnight surprise delivery (11:00 PM – 11:59 PM) across Hyderabad and Secunderabad. First order and orders ₹999+ enjoy free standard delivery.'
+      },
+      '/refund-policy': {
+        title: 'Refund Policy | Spring Blossoms Florist',
+        description: 'Review the Refund Policy of Spring Blossoms Florist, including eligibility, timelines, and resolution steps for flower, cake, plant, and gift orders.',
+        h1: 'Refund Policy',
+        body: 'Because fresh flowers, cakes, and live plants are perishable handcrafted goods, please report any quality or transit issue within 24 hours of delivery with photos to +91 99496 83222 or contact@sbflorist.in for prompt replacement or approved refund processing.'
+      },
+      '/cancellation-policy': {
+        title: 'Cancellation Policy | Spring Blossoms Florist',
+        description: 'Read the Cancellation Policy for flower bouquets, cakes, plants, and gift orders placed with Spring Blossoms Florist in Hyderabad.',
+        h1: 'Cancellation Policy',
+        body: 'Orders may be cancelled prior to floral preparation or dispatch by contacting our Hyderabad studio at +91 99496 83222. Customised orders or orders already dispatched for delivery cannot be cancelled.'
+      },
+      '/privacy': {
+        title: 'Privacy Policy | Spring Blossoms Florist',
+        description: 'Read the Privacy Policy of Spring Blossoms Florist detailing how customer order, delivery address, and Razorpay payment information is protected.',
+        h1: 'Privacy Policy',
+        body: 'Spring Blossoms Florist collects only the contact, recipient address, and order details necessary to fulfil your flower, cake, and gift deliveries securely. Payments are processed over SSL via Razorpay; we never store raw card credentials.'
+      },
+      '/terms': {
+        title: 'Terms & Conditions | Spring Blossoms Florist',
+        description: 'Review the Terms and Conditions for ordering flowers, celebration cakes, live plants, and gifts online at sbflorist.in.',
+        h1: 'Terms & Conditions',
+        body: 'By placing an order on sbflorist.in, you agree to our delivery attempt terms, seasonal bloom substitution guidelines, and Hyderabad & Secunderabad serviceability terms.'
+      }
+    };
+    const info = STATIC_SSR_CONTENT[cleanPath];
+    pageTitle = info.title;
+    metaDescription = info.description;
+    canonicalUrl = `${SITE_URL}${cleanPath}`;
+    structuredData.push({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+        { '@type': 'ListItem', position: 2, name: info.h1, item: canonicalUrl }
+      ]
+    });
+    bodyContent = `
+      <div class="sbf-crawler-shell p-6 max-w-4xl mx-auto">
+        <nav aria-label="Breadcrumb" class="text-sm mb-4">
+          <a href="/">Home</a> &gt; <span>${escapeHtml(info.h1)}</span>
+        </nav>
+        <h1 class="text-3xl font-extrabold text-slate-900 mb-4">${escapeHtml(info.h1)}</h1>
+        <p class="text-base text-slate-700 leading-relaxed mb-6">${escapeHtml(info.body)}</p>
+        <nav aria-label="Quick Links" class="flex flex-wrap gap-3 text-sm font-semibold">
+          <a href="/shop">Shop All Flowers</a>
+          <a href="/roses">Rose Bouquets</a>
+          <a href="/cakes">Cakes</a>
+          <a href="/combos">Combos</a>
+          <a href="/shop/plants">Buy Plants Online</a>
+          <a href="/flower-delivery-hyderabad">Hyderabad Delivery</a>
+          <a href="/flower-delivery-secunderabad">Secunderabad Delivery</a>
+        </nav>
+      </div>
+    `;
+  }
+
   // ── 4. CATEGORY / COLLECTION PAGE ────────────────────────────────
   else if (cleanPath.startsWith('/shop') || cleanPath.startsWith('/occasions') || cleanPath === '/cakes' || cleanPath === '/combos' || cleanPath === '/plants' || cleanPath.length > 1) {
     const segments = cleanPath.split('/').filter(Boolean);
@@ -2366,7 +2464,7 @@ const renderCrawlerHtml = async (reqPath) => {
           itemListElement: products.map((p, idx) => ({
             '@type': 'ListItem',
             position: idx + 1,
-            url: `${SITE_URL}/product/${p.slug || p._id}`,
+            url: `${SITE_URL}/product/${p._id}`,
             name: p.title
           }))
         });
@@ -2733,6 +2831,7 @@ module.exports = {
   invalidateSitemapCache,
   sitemapCache,
   generateRobotsTxt,
+  generateApiRobotsTxt,
   renderCrawlerHtml,
   renderSitemapUiHtml,
   getSitemapData,

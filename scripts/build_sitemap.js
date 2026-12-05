@@ -9,6 +9,7 @@ const {
   generateCategoriesSitemapXml,
   generateProductsSitemapXml,
   generateOccasionsSitemapXml,
+  generateBlogSitemapXml,
   generateRobotsTxt
 } = require('../services/seoService');
 
@@ -17,12 +18,13 @@ async function buildStaticSitemap() {
     await connectDB();
     console.log('Generating dynamic XML sitemaps from database...');
 
-    const [indexXml, pagesXml, catXml, prodXml, occXml] = await Promise.all([
+    const [indexXml, pagesXml, catXml, prodXml, occXml, blogXml] = await Promise.all([
       generateSitemapIndexXml(true),
       generatePagesSitemapXml(true),
       generateCategoriesSitemapXml(true),
       generateProductsSitemapXml(true),
-      generateOccasionsSitemapXml(true)
+      generateOccasionsSitemapXml(true),
+      generateBlogSitemapXml(true)
     ]);
     const robotsTxt = generateRobotsTxt();
 
@@ -33,6 +35,7 @@ async function buildStaticSitemap() {
       { filename: 'sitemap-categories.xml', content: catXml },
       { filename: 'sitemap-products.xml', content: prodXml },
       { filename: 'sitemap-occasions.xml', content: occXml },
+      { filename: 'sitemap-blog.xml', content: blogXml },
       { filename: 'robots.txt', content: robotsTxt }
     ];
 

@@ -11,6 +11,7 @@ const {
   generateFullSitemapXml,
   invalidateSitemapCache,
   generateRobotsTxt,
+  generateApiRobotsTxt,
   renderCrawlerHtml,
   renderSitemapUiHtml,
   getSitemapData
@@ -254,14 +255,16 @@ router.post('/invalidate-cache', (req, res) => {
   return res.status(200).json({ success: true, message: 'Sitemap cache invalidated successfully' });
 });
 
-// @desc    Dynamic Robots.txt
+// @desc    Dynamic Robots.txt (host-aware: storefront vs api.sbflorist.in)
 // @route   GET /api/seo/robots.txt or /robots.txt
 // @access  Public
 router.get('/robots.txt', (req, res) => {
   try {
-    const robots = generateRobotsTxt();
+    const host = String(req.hostname || req.headers.host || '').toLowerCase();
+    const isApiHost = host.startsWith('api.') || req.baseUrl === '/api/seo';
+    const robots = isApiHost ? generateApiRobotsTxt() : generateRobotsTxt();
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.setHeader('Cache-Control', 'public, max-age=86400'); // 24hr
+    res.setHeader('Cache-Control', 'public, max-age=3600');
     return res.status(200).send(robots);
   } catch (error) {
     console.error('Error generating robots.txt:', error);

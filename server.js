@@ -638,10 +638,22 @@ const startServer = async () => {
       frameguard: { action: 'deny' },
     }));
 
-    // Global Rate Limiter: 120 requests per minute in production, 6000 in development
+    // Prevent API subdomain JSON endpoints from appearing in search results while
+    // allowing Googlebot WRS to fetch public read-only catalog APIs for rendering sbflorist.in.
+    app.use('/api/', (req, res, next) => {
+      if (!req.path.startsWith('/seo/render') && !req.path.startsWith('/seo/sitemap')) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      }
+      next();
+    });
+
+    // Global Rate Limiter: generous headroom for public GET catalog reads (Googlebot WRS bursts)
     const globalLimiter = rateLimit({
       windowMs: 60 * 1000,
-      max: process.env.NODE_ENV === 'production' ? 120 : 6000,
+      max: (req) => {
+        if (process.env.NODE_ENV !== 'production') return 6000;
+        return req.method === 'GET' ? 600 : 120;
+      },
       message: { message: 'Too many requests. Please try again in a minute.' },
       standardHeaders: true,
       legacyHeaders: false,
@@ -710,6 +722,17 @@ const startServer = async () => {
     app.use('/', require('./routes/seoRoutes'));
 
     app.get('/', async (req, res) => {
+      const host = String(req.hostname || req.headers.host || '').toLowerCase();
+      const isApiHost = host.startsWith('api.');
+      if (isApiHost) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+        return res.status(200).json({
+          message: 'SBF Backend API is running',
+          version: '1.0.0',
+          timestamp: new Date().toISOString()
+        });
+      }
+
       const userAgent = req.headers['user-agent'] || '';
       const isCrawler = /googlebot|bingbot|yandex|baiduspider|duckduckbot|slurp|screaming frog|ahrefsbot|semrushbot|dotbot|facebookexternalhit|twitterbot|linkedinbot|whatsapp|telegrambot|discordbot|slackbot|applebot|petalbot/i.test(userAgent);
 
