@@ -14,7 +14,8 @@ const {
   generateApiRobotsTxt,
   renderCrawlerHtml,
   renderSitemapUiHtml,
-  getSitemapData
+  getSitemapData,
+  resolvePublicRouteStatus
 } = require('../services/seoService');
 const { protect, admin } = require('../middleware/authMiddleware');
 const {
@@ -269,6 +270,34 @@ router.get('/robots.txt', (req, res) => {
   } catch (error) {
     console.error('Error generating robots.txt:', error);
     return res.status(500).send('User-agent: *\nAllow: /\n');
+  }
+});
+
+// @desc    Lightweight route validation endpoint for Nginx auth_request (real HTTP 200/301/404/410)
+// @route   GET /api/seo/route-check?path=/...
+// @access  Public
+// Note: Nginx auth_request only accepts 2xx (allow), 401 (redirect), and 403 (not found/gone).
+router.get('/route-check', async (req, res) => {
+  try {
+    const rawPath = req.query.path || req.headers['x-original-uri'] || '/';
+    const result = await resolvePublicRouteStatus(rawPath);
+
+    res.setHeader('Cache-Control', 'no-store');
+    if (result.status === 200) {
+      res.setHeader('X-Route-Status', '200');
+      return res.status(200).end();
+    }
+    if (result.status === 301 && result.redirectTo) {
+      res.setHeader('X-Route-Status', '301');
+      res.setHeader('X-Redirect-Target', result.redirectTo);
+      return res.status(401).end();
+    }
+    res.setHeader('X-Route-Status', String(result.status || 404));
+    return res.status(403).end();
+  } catch (error) {
+    console.error('Error in /api/seo/route-check:', error);
+    // Fail open on transient DB errors rather than falsely 404-ing live products
+    return res.status(200).end();
   }
 });
 

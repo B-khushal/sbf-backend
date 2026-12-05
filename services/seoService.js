@@ -72,10 +72,13 @@ const sitemapCache = {
   full: { xml: null, expiresAt: 0, count: 0 }
 };
 
-// Invalidate in-memory sitemap cache (e.g. after catalog update)
+// Invalidate in-memory sitemap & route-check caches (e.g. after catalog update)
 const invalidateSitemapCache = () => {
   for (const key of Object.keys(sitemapCache)) {
     sitemapCache[key] = { xml: null, expiresAt: 0, count: 0 };
+  }
+  if (typeof routeCheckCache !== 'undefined' && routeCheckCache) {
+    routeCheckCache.clear();
   }
 };
 
@@ -130,14 +133,20 @@ const normalizeCanonicalCategoryPath = (cat) => {
   }
 
   // Deduplicate known category aliases to their canonical URL
+  // NOTE: 'baskets' is a legitimate parent category (62 products, 44 unique vs flower-baskets) — keep '/baskets' canonical.
   const aliasCanonicalMap = {
-    baskets: '/flower-baskets',
     'chocolate-bouquet': '/chocolate-bouquets',
     'cake-flower-combos': '/combos',
     'garden-plants': '/shop/outdoor-plants'
   };
   if (cat.slug && aliasCanonicalMap[cat.slug]) {
     return aliasCanonicalMap[cat.slug];
+  }
+
+  // Exclude permanently empty / retired categories from XML sitemaps
+  const excludedCategorySlugs = new Set(['fruit-baskets', 'tulips']);
+  if (cat.slug && excludedCategorySlugs.has(cat.slug.toLowerCase())) {
+    return null;
   }
 
   let cleanPath = cat.categoryUrl;
@@ -170,7 +179,14 @@ const buildCanonicalCategoryItems = async () => {
         name: true,
         slug: true,
         categoryUrl: true,
-        updatedAt: true
+        updatedAt: true,
+        products: {
+          select: {
+            product: {
+              select: { isVisible: true, approvalStatus: true }
+            }
+          }
+        }
       },
       orderBy: { displayOrder: 'asc' }
     });
@@ -180,10 +196,19 @@ const buildCanonicalCategoryItems = async () => {
 
   const seenUrls = new Set();
   const items = [];
+  const dynamicProductCategories = new Set(['budget-friendly', 'gift-hampers', 'plants', 'indoor-plants', 'outdoor-plants', 'live-plants']);
 
   for (const cat of categories) {
     const cleanPath = normalizeCanonicalCategoryPath(cat);
     if (!cleanPath || RESERVED_STATIC_PATHS.has(cleanPath)) continue;
+
+    // Exclude empty categories (0 active visible approved products) so sitemaps never list Soft 404 URLs
+    const activeProdCount = Array.isArray(cat.products)
+      ? cat.products.filter(pc => pc.product && pc.product.isVisible && pc.product.approvalStatus === 'approved').length
+      : 0;
+    if (activeProdCount === 0 && !dynamicProductCategories.has(String(cat.slug || '').toLowerCase())) {
+      continue;
+    }
 
     const fullUrl = `${SITE_URL}${cleanPath}`;
     if (seenUrls.has(fullUrl)) continue;
@@ -1604,26 +1629,9 @@ const renderCrawlerHtml = async (reqPath) => {
   // ── 1. PRODUCT PAGE ──────────────────────────────────────────────
   const productMatch = cleanPath.match(/^\/(product|products|valentine-product)\/([^/]+)$/);
   if (productMatch) {
-    const idOrSlug = productMatch[2];
-    let product = null;
-
-    try {
-      product = await Product.findById(idOrSlug);
-    } catch (e) {
-      // fallback
-    }
-
-    if (!product) {
-      product = await Product.findOne({
-        $or: [
-          { _id: idOrSlug },
-          { id: idOrSlug },
-          { slug: idOrSlug },
-          { valentineSlug: idOrSlug },
-          { title: { $regex: new RegExp(`^${idOrSlug.replace(/-/g, ' ')}`, 'i') } }
-        ]
-      });
-    }
+    const idOrSlug = decodeURIComponent(productMatch[2]);
+    const resolution = await resolveProductIdentifier(idOrSlug);
+    const product = resolution.status === 'ok' ? resolution.product : null;
 
     if (product) {
       const finalPrice = product.discount > 0
@@ -2868,6 +2876,286 @@ const renderCrawlerHtml = async (reqPath) => {
   };
 };
 
+// ── Permanent Product Identifier Resolution & Public Route Status Check ─────
+// Supports both preserved 24-hex MongoDB ObjectIds and PostgreSQL prod_... IDs,
+// exact slugs, preserved legacy IDs in seoSettings, and Redirect table mappings.
+const routeCheckCache = new Map();
+const ROUTE_CHECK_TTL_MS = 60 * 1000;
+
+const STATIC_PUBLIC_PATHS = new Set([
+  '/',
+  '/shop',
+  '/about',
+  '/contact',
+  '/shipping',
+  '/privacy',
+  '/terms',
+  '/refund-policy',
+  '/cancellation-policy',
+  '/faq',
+  '/blog',
+  '/flower-delivery-hyderabad',
+  '/flower-delivery-secunderabad',
+  '/valentine-special',
+  '/valentine-shop',
+  '/occasions',
+  '/sitemap',
+  '/site-map',
+  '/sitemap/pages',
+  '/sitemap/categories',
+  '/sitemap/products',
+  '/sitemap/occasions',
+  '/sitemap/blog',
+  '/cakes',
+  '/combos',
+  '/shop/cakes',
+  '/shop/combos',
+  '/shop/plants',
+  '/shop/indoor-plants',
+  '/shop/outdoor-plants',
+  '/shop/live-plants',
+  '/shop/succulents',
+  '/shop/air-purifying',
+  '/shop/bouquets',
+  '/shop/chocolates',
+  '/shop/budget-friendly',
+  '/occasions/romance',
+  '/occasions/love-romance',
+  '/occasions/birthday',
+  '/occasions/sympathy',
+  '/occasions/anniversary',
+  '/occasions/get-well-soon',
+  '/occasions/congratulations',
+  '/occasions/wedding',
+  '/occasions/housewarming',
+  '/occasions/thank-you',
+  '/occasions/baby-shower',
+  '/occasions/mothers-day',
+  '/occasions/fathers-day',
+  '/occasions/womens-day',
+  '/occasions/valentines-day',
+  '/occasions/friendship-day',
+]);
+
+const EXPLICIT_PERMANENT_REDIRECTS = {
+  '/cake-flower-combos': '/combos',
+  '/cakes/cake-flower-combos': '/combos',
+  '/cakes/celebration-cakes': '/celebration-cakes',
+  '/cakes/fruit-cakes': '/fruit-cakes',
+  '/cakes/red-velvet-cakes': '/red-velvet-cakes',
+  '/cakes/chocolate-cakes': '/chocolate-cakes',
+  '/cakes/black-forest-cakes': '/black-forest-cakes',
+  '/cakes/birthday-cakes': '/birthday-cakes',
+  '/plants': '/shop/plants',
+  '/budget-friendly': '/shop/budget-friendly',
+  '/returns': '/refund-policy',
+  '/faqs': '/faq',
+  '/vases': '/vase',
+  '/chocolate-bouquet': '/chocolate-bouquets',
+  '/shop/garden-plants': '/shop/outdoor-plants',
+};
+
+const PERMANENTLY_GONE_PATHS = new Set([
+  '/fruit-baskets',
+  '/shop/fruit-baskets',
+]);
+
+const resolveProductIdentifier = async (rawIdOrSlug) => {
+  const idOrSlug = String(rawIdOrSlug || '').trim();
+  if (!idOrSlug) return { status: 'not_found' };
+
+  const Product = require('../models/Product');
+  const prisma = require('../config/prisma');
+
+  // 1. Direct exact Product.id lookup (supports preserved Mongo ObjectIds AND PostgreSQL prod_... IDs)
+  let product = null;
+  try {
+    product = await Product.findById(idOrSlug);
+  } catch (e) {}
+
+  let matchedByCanonicalId = Boolean(product);
+
+  // 2. Exact Product.slug lookup
+  if (!product) {
+    try {
+      product = await Product.findOne({ slug: idOrSlug });
+    } catch (e) {}
+  }
+
+  // 3. Preserved legacy ID lookup in seoSettings (legacyId / legacyMongoId / oldProductId)
+  if (!product) {
+    try {
+      const legacyMatch = await prisma.product.findFirst({
+        where: {
+          OR: [
+            { seoSettings: { path: ['legacyId'], equals: idOrSlug } },
+            { seoSettings: { path: ['legacyMongoId'], equals: idOrSlug } },
+            { seoSettings: { path: ['oldProductId'], equals: idOrSlug } },
+          ]
+        },
+        select: { id: true }
+      });
+      if (legacyMatch?.id) {
+        product = await Product.findById(legacyMatch.id);
+      }
+    } catch (e) {}
+  }
+
+  // 4. Redirect table lookup for migrated/replaced product URLs
+  if (!product) {
+    try {
+      const redir = await prisma.redirect.findFirst({
+        where: {
+          isActive: true,
+          sourceUrl: { in: [`/product/${idOrSlug}`, `/products/${idOrSlug}`] }
+        }
+      });
+      if (redir && redir.targetUrl && redir.targetUrl !== `/product/${idOrSlug}`) {
+        return { status: 'redirect', redirectTo: redir.targetUrl };
+      }
+    } catch (e) {}
+    return { status: 'not_found' };
+  }
+
+  // Reject hidden or unapproved products for public access
+  if (product.hidden || product.isVisible === false) {
+    return { status: 'not_found' };
+  }
+  if (product.approvalStatus && product.approvalStatus !== 'approved') {
+    return { status: 'not_found' };
+  }
+
+  const canonicalId = String(product._id || product.id);
+  const canonicalPath = `/product/${canonicalId}`;
+  return {
+    status: 'ok',
+    product,
+    canonicalId,
+    canonicalPath,
+    needsRedirect: !matchedByCanonicalId && canonicalId !== idOrSlug,
+  };
+};
+
+const resolvePublicRouteStatus = async (rawPath) => {
+  const pathOnly = String(rawPath || '/').split('?')[0].trim() || '/';
+  const cleanPath = pathOnly === '/' ? '/' : pathOnly.replace(/\/+$/, '');
+  const lowerPath = cleanPath.toLowerCase();
+
+  const cached = routeCheckCache.get(lowerPath);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value;
+  }
+
+  const cacheAndReturn = (value) => {
+    if (routeCheckCache.size > 2000) routeCheckCache.clear();
+    routeCheckCache.set(lowerPath, { value, expiresAt: Date.now() + ROUTE_CHECK_TTL_MS });
+    return value;
+  };
+
+  if (PERMANENTLY_GONE_PATHS.has(lowerPath)) {
+    return cacheAndReturn({ status: 410 });
+  }
+
+  if (EXPLICIT_PERMANENT_REDIRECTS[lowerPath]) {
+    return cacheAndReturn({ status: 301, redirectTo: EXPLICIT_PERMANENT_REDIRECTS[lowerPath] });
+  }
+
+  if (STATIC_PUBLIC_PATHS.has(lowerPath)) {
+    return cacheAndReturn({ status: 200, canonical: cleanPath });
+  }
+
+  // Product reviews routes: /products/:id/reviews and /products/:id/reviews/:slug
+  const prodReviewMatch = cleanPath.match(/^\/products\/([^/]+)\/reviews(?:\/[^/]+)?$/i);
+  if (prodReviewMatch) {
+    const resolved = await resolveProductIdentifier(decodeURIComponent(prodReviewMatch[1]));
+    return cacheAndReturn(resolved.status === 'ok' ? { status: 200, canonical: cleanPath } : { status: 404 });
+  }
+
+  // Product routes: /product/:id, /products/:id, /valentine-product/:id
+  const prodMatch = cleanPath.match(/^\/(product|products|valentine-product)\/([^/]+)(?:\/[^/]+)?$/i);
+  if (prodMatch) {
+    const prefix = prodMatch[1].toLowerCase();
+    const idOrSlug = decodeURIComponent(prodMatch[2]);
+    const resolved = await resolveProductIdentifier(idOrSlug);
+    if (resolved.status === 'redirect') {
+      return cacheAndReturn({ status: 301, redirectTo: resolved.redirectTo });
+    }
+    if (resolved.status === 'gone') {
+      return cacheAndReturn({ status: 410 });
+    }
+    if (resolved.status !== 'ok') {
+      return cacheAndReturn({ status: 404 });
+    }
+    if (prefix === 'products' || resolved.needsRedirect) {
+      return cacheAndReturn({ status: 301, redirectTo: resolved.canonicalPath });
+    }
+    return cacheAndReturn({ status: 200, canonical: resolved.canonicalPath });
+  }
+
+  // Blog article routes: /blog/:slug
+  const blogMatch = lowerPath.match(/^\/blog\/([^/]+)$/);
+  if (blogMatch) {
+    try {
+      const { getBlogPostBySlug } = require('./seoBlogAndSettingsService');
+      const post = await getBlogPostBySlug(blogMatch[1]);
+      return cacheAndReturn(post ? { status: 200, canonical: lowerPath } : { status: 404 });
+    } catch (e) {
+      return cacheAndReturn({ status: 404 });
+    }
+  }
+
+  const prisma = require('../config/prisma');
+
+  // Occasion routes: /occasions/:slug
+  const occMatch = lowerPath.match(/^\/occasions\/([^/]+)$/);
+  if (occMatch) {
+    const slug = occMatch[1];
+    try {
+      const [occ, camp] = await Promise.all([
+        prisma.occasion.findFirst({ where: { slug, isActive: true }, select: { id: true } }),
+        prisma.seasonalCampaign.findFirst({ where: { slug, isActive: true }, select: { slug: true } }).catch(() => null),
+      ]);
+      if (camp) return cacheAndReturn({ status: 301, redirectTo: `/${camp.slug}` });
+      if (occ) return cacheAndReturn({ status: 200, canonical: lowerPath });
+    } catch (e) {}
+    return cacheAndReturn({ status: 404 });
+  }
+
+  // Category / Shop / Seasonal routes: /shop/:slug, /:slug, /:parent/:slug
+  const shopCatMatch = lowerPath.match(/^\/shop\/([^/]+)$/);
+  const candidateSlug = shopCatMatch
+    ? shopCatMatch[1]
+    : (lowerPath.split('/').filter(Boolean).length === 1 ? lowerPath.slice(1) : null);
+
+  if (candidateSlug) {
+    try {
+      const [cat, occ, camp] = await Promise.all([
+        prisma.category.findFirst({ where: { slug: candidateSlug, isActive: true }, select: { id: true, slug: true } }),
+        prisma.occasion.findFirst({ where: { slug: candidateSlug, isActive: true }, select: { id: true } }),
+        prisma.seasonalCampaign.findFirst({ where: { slug: candidateSlug, isActive: true }, select: { id: true } }).catch(() => null),
+      ]);
+      if (cat || occ || camp) {
+        return cacheAndReturn({ status: 200, canonical: lowerPath });
+      }
+    } catch (e) {}
+  }
+
+  // Fallback: check active Redirect table (excluding self-loops or known cake sub-loops)
+  try {
+    const redir = await prisma.redirect.findFirst({
+      where: { isActive: true, sourceUrl: lowerPath }
+    });
+    if (redir && redir.targetUrl && redir.targetUrl.toLowerCase() !== lowerPath) {
+      const target = redir.targetUrl.replace(/\/+$/, '') || '/';
+      if (!EXPLICIT_PERMANENT_REDIRECTS[target.toLowerCase()]) {
+        return cacheAndReturn({ status: 301, redirectTo: target });
+      }
+    }
+  } catch (e) {}
+
+  return cacheAndReturn({ status: 404 });
+};
+
 module.exports = {
   generateSitemapXml,
   generateSitemapIndexXml,
@@ -2884,6 +3172,8 @@ module.exports = {
   renderCrawlerHtml,
   renderSitemapUiHtml,
   getSitemapData,
+  resolveProductIdentifier,
+  resolvePublicRouteStatus,
   BRAND_NAME,
   SITE_URL,
   PHONE_NUMBER,

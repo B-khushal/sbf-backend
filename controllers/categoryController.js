@@ -451,16 +451,51 @@ const resolveCategoryUrl = asyncHandler(async (req, res) => {
     throw new Error('URL query parameter is required');
   }
 
-  // Check Category
-  const category = await Category.findOne({ categoryUrl: url, status: 'active' });
-  if (category) {
-    return res.json({ category });
+  const normalizedUrl = String(url).trim().replace(/\/+$/, '').toLowerCase() || '/';
+
+  // Permanently retired empty category
+  if (normalizedUrl === '/fruit-baskets' || normalizedUrl === '/shop/fruit-baskets') {
+    return res.status(410).json({ message: 'Category permanently removed', gone: true });
   }
 
-  // Check Redirect
-  const redirect = await Redirect.findOne({ fromUrl: url });
-  if (redirect) {
-    return res.json({ redirect: true, to: redirect.toUrl });
+  // Explicit canonical alias redirects (prevents DB ping-pong loops)
+  const canonicalAliases = {
+    '/cake-flower-combos': '/combos',
+    '/cakes/cake-flower-combos': '/combos',
+    '/cakes/celebration-cakes': '/celebration-cakes',
+    '/cakes/fruit-cakes': '/fruit-cakes',
+    '/cakes/red-velvet-cakes': '/red-velvet-cakes',
+    '/cakes/chocolate-cakes': '/chocolate-cakes',
+    '/cakes/black-forest-cakes': '/black-forest-cakes',
+    '/cakes/birthday-cakes': '/birthday-cakes',
+    '/chocolate-bouquet': '/chocolate-bouquets',
+    '/vases': '/vase',
+  };
+  if (canonicalAliases[normalizedUrl]) {
+    return res.json({ redirect: true, to: canonicalAliases[normalizedUrl] });
+  }
+
+  // Check Category
+  const category = await Category.findOne({ categoryUrl: normalizedUrl, status: 'active' });
+  if (category) {
+    const obj = typeof category.toObject === 'function' ? category.toObject() : { ...category };
+    // Enforce flat root canonical URL for multi-segment cake/sub categories to match sitemap & prevent loops
+    if (obj.slug) {
+      const segs = String(obj.categoryUrl || '').split('/').filter(Boolean);
+      if (segs.length >= 2 && segs[0] !== 'shop' && segs[0] !== 'occasions') {
+        obj.categoryUrl = `/${obj.slug}`;
+      }
+    }
+    return res.json({ category: obj });
+  }
+
+  // Check Redirect (ignoring self-loops or redirects back into /cakes/<slug>)
+  const redirect = await Redirect.findOne({ fromUrl: normalizedUrl });
+  if (redirect && redirect.toUrl) {
+    const target = String(redirect.toUrl).replace(/\/+$/, '').toLowerCase();
+    if (target && target !== normalizedUrl && !canonicalAliases[target]) {
+      return res.json({ redirect: true, to: redirect.toUrl });
+    }
   }
 
   res.status(404).json({ message: 'URL not found' });

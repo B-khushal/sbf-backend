@@ -233,17 +233,37 @@ const getProductById = async (req, res) => {
     const idOrSlug = req.params.id;
     let product;
 
-    // 1. Try finding directly by ID (handles both MongoDB ObjectIds and PostgreSQL prod_... string IDs)
+    // 1. Try finding directly by ID (handles both preserved MongoDB ObjectIds and PostgreSQL prod_... string IDs)
     if (idOrSlug) {
       product = await Product.findById(idOrSlug);
     }
 
-    // 2. If not found by direct ID, search by slug or title
+    // 2. If not found by direct ID, try exact slug match
     if (!product && idOrSlug) {
       product = await Product.findOne({ slug: idOrSlug });
     }
 
+    // 3. If still not found, check preserved legacy IDs in seoSettings (legacyId / legacyMongoId / oldProductId)
     if (!product && idOrSlug) {
+      try {
+        const legacyMatch = await prisma.product.findFirst({
+          where: {
+            OR: [
+              { seoSettings: { path: ['legacyId'], equals: idOrSlug } },
+              { seoSettings: { path: ['legacyMongoId'], equals: idOrSlug } },
+              { seoSettings: { path: ['oldProductId'], equals: idOrSlug } },
+            ]
+          },
+          select: { id: true }
+        });
+        if (legacyMatch?.id) {
+          product = await Product.findById(legacyMatch.id);
+        }
+      } catch (e) {}
+    }
+
+    // 4. Fallback exact normalized slug match (never fuzzy prefix match to unrelated products)
+    if (!product && idOrSlug && !/^[0-9a-f]{24}$/i.test(idOrSlug) && !idOrSlug.startsWith('prod_')) {
       const terms = idOrSlug.split('-');
       const firstTerm = terms[0];
       
