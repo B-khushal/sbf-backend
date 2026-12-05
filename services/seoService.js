@@ -2953,6 +2953,8 @@ const EXPLICIT_PERMANENT_REDIRECTS = {
   '/vases': '/vase',
   '/chocolate-bouquet': '/chocolate-bouquets',
   '/shop/garden-plants': '/shop/outdoor-plants',
+  '/tulips': '/bouquets',
+  '/shop/tulips': '/bouquets',
 };
 
 const PERMANENTLY_GONE_PATHS = new Set([

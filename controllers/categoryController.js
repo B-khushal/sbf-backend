@@ -470,6 +470,8 @@ const resolveCategoryUrl = asyncHandler(async (req, res) => {
     '/cakes/birthday-cakes': '/birthday-cakes',
     '/chocolate-bouquet': '/chocolate-bouquets',
     '/vases': '/vase',
+    '/tulips': '/bouquets',
+    '/shop/tulips': '/bouquets',
   };
   if (canonicalAliases[normalizedUrl]) {
     return res.json({ redirect: true, to: canonicalAliases[normalizedUrl] });
