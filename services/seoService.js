@@ -1699,7 +1699,7 @@ const renderCrawlerHtml = async (reqPath) => {
             : 'https://schema.org/InStock',
           seller: {
             '@type': 'Florist',
-            '@id': `${SITE_URL}/#business`,
+            '@id': `${SITE_URL}/#organization`,
             name: BRAND_NAME,
             url: `${SITE_URL}/`
           },
@@ -2523,8 +2523,8 @@ const renderCrawlerHtml = async (reqPath) => {
 
   // ── 5. DEFAULT HOMEPAGE ──────────────────────────────────────────
   if (!bodyContent) {
-    pageTitle = 'Spring Blossoms Florist | Buy Flowers & Gifts Online in India';
-    metaDescription = 'Order fresh flower bouquets, roses, cakes, and gift hampers online from Spring Blossoms Florist. Celebrate birthdays, anniversaries, and special occasions with same-day delivery.';
+    pageTitle = 'Flowers & Cakes Delivery in Hyderabad | Spring Blossoms Florist';
+    metaDescription = 'Order fresh flower bouquets, roses, celebration cakes, gift hampers, and live plants in Hyderabad & Secunderabad from Spring Blossoms Florist, established in 2006.';
     canonicalUrl = `${SITE_URL}/`;
 
     // Fetch sample featured products for crawlable homepage links
@@ -2536,70 +2536,180 @@ const renderCrawlerHtml = async (reqPath) => {
       }
     } catch (e) {}
 
-    const floristSchema = {
+    const verifiedSameAs = [
+      'https://www.instagram.com/sbf_india/',
+      'https://www.google.com/maps?cid=8660521669298042697'
+    ];
+
+    const homeFaqs = [
+      {
+        question: 'Where is Spring Blossoms Florist located?',
+        answer: 'Spring Blossoms Florist operates our floral design studio at Pillar Number 32, Najam Centre, A/B, Door No. 12-2, 786, Rethi Bowli Road, Mehdipatnam, Hyderabad, Telangana 500006. Established in July 2006, our studio is open daily from 8:00 AM to 11:00 PM and can be reached at +91 99496 83222.'
+      },
+      {
+        question: 'Does Spring Blossoms Florist offer same-day flower delivery in Hyderabad?',
+        answer: 'Yes. We provide same-day hand delivery for fresh flower bouquets, cakes, gift hampers, and plants across eligible Hyderabad and Secunderabad pin codes, subject to availability. Standard daytime delivery operates between 9:00 AM and 9:00 PM, alongside fixed-time and midnight (11:00 PM – 11:59 PM) slots.'
+      },
+      {
+        question: 'What is the cutoff time for same-day flower delivery?',
+        answer: 'For same-day standard delivery across Hyderabad and Secunderabad, place your order before 6:00 PM IST, subject to availability and serviceable delivery locations. First-time orders and orders of ₹999 or above qualify for complimentary standard delivery; orders under ₹999 carry a ₹150 delivery fee, and midnight delivery is ₹300.'
+      },
+      {
+        question: 'Can I send flowers with a personalized message?',
+        answer: 'Yes. During checkout, you can include a personalized gift message card and specify recipient details when sending an order as a gift. Our studio prints your message neatly and attaches it with your floral bouquet, cake, or gift hamper.'
+      },
+      {
+        question: 'Does Spring Blossoms Florist offer cakes and gift hampers?',
+        answer: 'Yes. Alongside fresh flower bouquets, we offer freshly crafted celebration cakes including Chocolate Truffle, Red Velvet, Black Forest, Butterscotch, and Pineapple flavors, as well as paired flower-and-cake combos, chocolate bouquets, fruit baskets, and curated gift hampers.'
+      },
+      {
+        question: 'Can I order indoor and outdoor plants online?',
+        answer: 'Yes. You can browse our online plants collection featuring indoor plants, outdoor plants, jade plants, money plants, aglaonema varieties, peace lilies, snake plants, and decorative planters for homes, offices, and gifting across Hyderabad, or call +91 99496 83222 for custom planter requests.'
+      },
+      {
+        question: 'How can I track my order?',
+        answer: 'Once your order is confirmed, you receive an order confirmation email with your order number and tracking details. Signed-in customers can view live order status updates anytime under My Orders in their account profile, or check status directly via the tracking link sent by email.'
+      },
+      {
+        question: 'What payment methods are accepted?',
+        answer: 'All online payments on sbflorist.in are processed securely via Razorpay with SSL encryption. Accepted payment methods include UPI (Google Pay, PhonePe, Paytm), Visa, Mastercard, and RuPay credit and debit cards, Net Banking, and supported digital wallets.'
+      }
+    ];
+
+    const homeKnowledgeGraph = {
       '@context': 'https://schema.org',
-      '@type': 'Florist',
-      '@id': `${SITE_URL}/#business`,
-      name: BRAND_NAME,
-      url: `${SITE_URL}/`,
-      telephone: PHONE_NUMBER,
-      email: '2006sbf@gmail.com',
-      logo: `${SITE_URL}/images/logo_final.png`,
-      image: [
-        `${SITE_URL}/images/logo_final.png`,
-        `${SITE_URL}/images/hero-flower-shop.jpg`
-      ],
-      description: 'Spring Blossoms Florist offers flower bouquets, floral arrangements and gifts for birthdays, anniversaries, celebrations and other special occasions.',
-      priceRange: '₹₹',
-      address: {
-        '@type': 'PostalAddress',
-        ...STUDIO_ADDRESS
-      },
-      geo: {
-        '@type': 'GeoCoordinates',
-        latitude: 17.395077,
-        longitude: 78.433996
-      },
-      hasMap: 'https://www.google.com/maps?cid=8660521669298042697',
-      sameAs: [
-        'https://www.google.com/maps?cid=8660521669298042697',
-        'https://www.instagram.com/sbf_india/'
-      ],
-      openingHoursSpecification: [
+      '@graph': [
         {
-          '@type': 'OpeningHoursSpecification',
-          dayOfWeek: [
-            'https://schema.org/Monday',
-            'https://schema.org/Tuesday',
-            'https://schema.org/Wednesday',
-            'https://schema.org/Thursday',
-            'https://schema.org/Friday',
-            'https://schema.org/Saturday',
-            'https://schema.org/Sunday'
+          '@type': 'ImageObject',
+          '@id': `${SITE_URL}/#logo`,
+          url: `${SITE_URL}/images/logo_final.png`,
+          contentUrl: `${SITE_URL}/images/logo_final.png`,
+          caption: 'Spring Blossoms Florist Official Logo',
+          inLanguage: 'en-IN'
+        },
+        {
+          '@type': 'ImageObject',
+          '@id': `${SITE_URL}/#primaryimage`,
+          url: `${SITE_URL}/images/og-preview.jpg`,
+          contentUrl: `${SITE_URL}/images/og-preview.jpg`,
+          width: 1200,
+          height: 630,
+          caption: 'Spring Blossoms Florist — Fresh Flowers, Cakes, Plants & Gifts in Hyderabad',
+          inLanguage: 'en-IN'
+        },
+        {
+          '@type': ['Florist', 'Organization'],
+          '@id': `${SITE_URL}/#organization`,
+          name: BRAND_NAME,
+          alternateName: 'SBFlorist',
+          url: `${SITE_URL}/`,
+          foundingDate: '2006-07',
+          telephone: PHONE_NUMBER,
+          email: 'contact@sbflorist.in',
+          priceRange: '₹₹',
+          logo: { '@id': `${SITE_URL}/#logo` },
+          image: { '@id': `${SITE_URL}/#logo` },
+          description: 'Spring Blossoms Florist is a Hyderabad-based florist established in July 2006 offering fresh flower bouquets, floral arrangements, celebration cakes, gift hampers, and indoor & outdoor plants with local delivery across Hyderabad and Secunderabad.',
+          address: {
+            '@type': 'PostalAddress',
+            ...STUDIO_ADDRESS
+          },
+          geo: {
+            '@type': 'GeoCoordinates',
+            latitude: 17.395077,
+            longitude: 78.433996
+          },
+          areaServed: [
+            { '@type': 'City', name: 'Hyderabad' },
+            { '@type': 'City', name: 'Secunderabad' }
           ],
-          opens: '08:00',
-          closes: '23:00'
+          hasMap: 'https://www.google.com/maps?cid=8660521669298042697',
+          sameAs: verifiedSameAs,
+          contactPoint: [
+            {
+              '@type': 'ContactPoint',
+              telephone: PHONE_NUMBER,
+              email: 'contact@sbflorist.in',
+              contactType: 'customer service',
+              areaServed: 'IN',
+              availableLanguage: ['English', 'Hindi', 'Telugu']
+            }
+          ],
+          openingHoursSpecification: [
+            {
+              '@type': 'OpeningHoursSpecification',
+              dayOfWeek: [
+                'https://schema.org/Monday',
+                'https://schema.org/Tuesday',
+                'https://schema.org/Wednesday',
+                'https://schema.org/Thursday',
+                'https://schema.org/Friday',
+                'https://schema.org/Saturday',
+                'https://schema.org/Sunday'
+              ],
+              opens: '08:00',
+              closes: '23:00'
+            }
+          ]
+        },
+        {
+          '@type': 'WebSite',
+          '@id': `${SITE_URL}/#website`,
+          url: `${SITE_URL}/`,
+          name: BRAND_NAME,
+          alternateName: 'SBFlorist',
+          description: 'Online flower, bouquet, cake, gift hamper, and plant delivery storefront for Hyderabad and Secunderabad by Spring Blossoms Florist.',
+          inLanguage: 'en-IN',
+          publisher: { '@id': `${SITE_URL}/#organization` },
+          logo: { '@id': `${SITE_URL}/#logo` },
+          sameAs: verifiedSameAs,
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: `${SITE_URL}/shop?q={search_term_string}`,
+            'query-input': 'required name=search_term_string'
+          }
+        },
+        {
+          '@type': 'WebPage',
+          '@id': `${SITE_URL}/#webpage`,
+          url: `${SITE_URL}/`,
+          name: pageTitle,
+          description: metaDescription,
+          inLanguage: 'en-IN',
+          isPartOf: { '@id': `${SITE_URL}/#website` },
+          about: { '@id': `${SITE_URL}/#organization` },
+          publisher: { '@id': `${SITE_URL}/#organization` },
+          primaryImageOfPage: { '@id': `${SITE_URL}/#primaryimage` },
+          breadcrumb: { '@id': `${SITE_URL}/#breadcrumb` }
+        },
+        {
+          '@type': 'BreadcrumbList',
+          '@id': `${SITE_URL}/#breadcrumb`,
+          itemListElement: [
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'Home',
+              item: `${SITE_URL}/`
+            }
+          ]
+        },
+        {
+          '@type': 'FAQPage',
+          '@id': `${SITE_URL}/#faq`,
+          isPartOf: { '@id': `${SITE_URL}/#webpage` },
+          mainEntity: homeFaqs.map((faq) => ({
+            '@type': 'Question',
+            name: faq.question,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: faq.answer
+            }
+          }))
         }
-      ],
-      areaServed: [
-        { '@type': 'City', name: 'Hyderabad' },
-        { '@type': 'City', name: 'Secunderabad' }
       ]
     };
-    const websiteSchema = {
-      '@context': 'https://schema.org',
-      '@type': 'WebSite',
-      '@id': `${SITE_URL}/#website`,
-      url: `${SITE_URL}/`,
-      name: BRAND_NAME,
-      publisher: { '@id': `${SITE_URL}/#business` },
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: `${SITE_URL}/shop?q={search_term_string}`,
-        'query-input': 'required name=search_term_string'
-      }
-    };
-    structuredData.push(floristSchema, websiteSchema);
+    structuredData.push(homeKnowledgeGraph);
 
     bodyContent = `
       <div class="sbf-crawler-shell max-w-7xl mx-auto px-4 py-8">
@@ -2607,24 +2717,20 @@ const renderCrawlerHtml = async (reqPath) => {
         <nav aria-label="Main Navigation" class="mb-8 pb-4 border-b border-slate-200">
           <ul class="flex flex-wrap gap-4 text-sm font-semibold text-slate-700">
             <li><a href="/shop" class="hover:text-rose-600">All Flowers</a></li>
-            <li><a href="/bouquets" class="hover:text-rose-600">Bouquets in Hyderabad</a></li>
+            <li><a href="/bouquets" class="hover:text-rose-600">Flower Bouquets</a></li>
             <li><a href="/roses" class="hover:text-rose-600">Roses</a></li>
             <li><a href="/tulips" class="hover:text-rose-600">Tulips</a></li>
             <li><a href="/orchids" class="hover:text-rose-600">Orchids</a></li>
-            <li><a href="/lavender-lisianthus" class="hover:text-rose-600">Lisianthus (Eustoma)</a></li>
+            <li><a href="/lavender-lisianthus" class="hover:text-rose-600">Lisianthus</a></li>
             <li><a href="/carnation" class="hover:text-rose-600">Carnations</a></li>
             <li><a href="/cakes" class="hover:text-rose-600">Cakes</a></li>
-            <li><a href="/combos" class="hover:text-rose-600">Flower &amp; Cake Combos</a></li>
+            <li><a href="/combos" class="hover:text-rose-600">Combos</a></li>
             <li><a href="/shop/plants" class="hover:text-rose-600">Plants Online</a></li>
             <li><a href="/shop/indoor-plants" class="hover:text-rose-600">Indoor Plants</a></li>
             <li><a href="/shop/outdoor-plants" class="hover:text-rose-600">Outdoor Plants</a></li>
-            <li><a href="/sunflowers" class="hover:text-rose-600">Sunflowers</a></li>
-            <li><a href="/lilies" class="hover:text-rose-600">Lilies</a></li>
-            <li><a href="/flower-baskets" class="hover:text-rose-600">Flower Baskets</a></li>
-            <li><a href="/hydrangea" class="hover:text-rose-600">Hydrangeas</a></li>
-            <li><a href="/vase" class="hover:text-rose-600">Vase Arrangements</a></li>
-            <li><a href="/blog" class="hover:text-rose-600">Flower Guides Blog</a></li>
+            <li><a href="/blog" class="hover:text-rose-600">Floral Blog</a></li>
             <li><a href="/flower-delivery-hyderabad" class="hover:text-rose-600">Hyderabad Delivery</a></li>
+            <li><a href="/flower-delivery-secunderabad" class="hover:text-rose-600">Secunderabad Delivery</a></li>
             <li><a href="/contact" class="hover:text-rose-600">Contact Us</a></li>
           </ul>
         </nav>
@@ -2632,135 +2738,78 @@ const renderCrawlerHtml = async (reqPath) => {
         <!-- Primary Hero Header -->
         <header class="hero-section mb-12 text-center max-w-4xl mx-auto">
           <h1 class="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-tight mb-4">
-            Online Flower Delivery in Hyderabad
+            Flowers, Cakes &amp; Gifts Delivery in Hyderabad
           </h1>
           <p class="text-lg text-slate-700 leading-relaxed mb-6">
-            Order fresh flower bouquets, premium roses, cakes and beautiful gift combos online from Spring Blossoms Florist. Make every occasion special with flower delivery in Hyderabad.
+            <strong>Spring Blossoms Florist (SBFlorist)</strong> is a Hyderabad-based florist established in July 2006 at Mehdipatnam, Hyderabad offering fresh flower bouquets, roses, tulips, orchids, celebration cakes, gift hampers, and live indoor and outdoor plants with same-day (order before 6:00 PM IST) and midnight delivery across Hyderabad and Secunderabad.
           </p>
-          <div class="flex flex-wrap justify-center gap-4 text-sm font-semibold">
-            <a href="/bouquets" class="px-6 py-3 bg-rose-600 text-white rounded-xl shadow-md hover:bg-rose-700">Shop Bouquets</a>
-            <a href="/roses" class="px-6 py-3 bg-white text-slate-800 border border-slate-300 rounded-xl hover:bg-slate-50">Rose Bouquets</a>
-            <a href="/cakes" class="px-6 py-3 bg-white text-slate-800 border border-slate-300 rounded-xl hover:bg-slate-50">Explore Cakes</a>
-            <a href="/combos" class="px-6 py-3 bg-white text-slate-800 border border-slate-300 rounded-xl hover:bg-slate-50">Combos</a>
-          </div>
         </header>
 
-        <!-- Category Highlights Section with Semantic H2s -->
-        <section class="category-highlights mb-16 space-y-10">
-          <div class="p-6 bg-slate-50 rounded-2xl border border-slate-200">
-            <h2 class="text-2xl font-bold text-slate-900 mb-2">Discover Beautiful Flower Bouquets for Every Occasion</h2>
-            <p class="text-slate-600 text-sm leading-relaxed mb-3">Discover handcrafted flower bouquets in Hyderabad designed for birthdays, anniversaries, and congratulations. From wrapped Dutch blooms to elegant floral hampers, order bouquets near me with same-day express doorstep delivery.</p>
-            <a href="/bouquets" class="text-rose-600 font-semibold text-sm hover:underline">Explore All Bouquets &rarr;</a>
-          </div>
+        <!-- Section 1: Brand Summary -->
+        <section class="mb-12 p-6 bg-slate-50 rounded-2xl border border-slate-200">
+          <h2 class="text-2xl font-bold text-slate-900 mb-2">What Is Spring Blossoms Florist?</h2>
+          <p class="text-slate-600 text-sm leading-relaxed">
+            Spring Blossoms Florist (SBFlorist) is a Hyderabad-based florist offering fresh flower bouquets, floral arrangements, celebration cakes, gift hampers, and live indoor and outdoor plants. Established in July 2006 at Mehdipatnam, Hyderabad, we help customers celebrate birthdays, anniversaries, weddings, and everyday moments with thoughtfully crafted flowers and gifts. Customers can order online with same-day delivery across eligible Hyderabad and Secunderabad neighborhoods, fixed-time slots, and midnight surprise delivery.
+          </p>
+        </section>
 
-          <div class="p-6 bg-rose-50/50 rounded-2xl border border-rose-100">
-            <h2 class="text-2xl font-bold text-slate-900 mb-2">Shop Fresh Flowers and Premium Bouquets Online</h2>
-            <p class="text-slate-600 text-sm leading-relaxed mb-3">Fresh Dutch and Indian roses in classic red, blush pink, radiant yellow, and pristine white. Express romance, admiration, or gratitude with handcrafted rose bouquets in Hyderabad.</p>
-            <div class="flex flex-wrap gap-3 text-xs font-semibold">
-              <a href="/roses" class="px-3 py-1.5 bg-white border border-rose-200 rounded-lg text-rose-700">All Roses Bouquet</a>
-              <a href="/roses?color=red" class="px-3 py-1.5 bg-white border border-rose-200 rounded-lg text-rose-700">Red Roses</a>
-              <a href="/roses?color=pink" class="px-3 py-1.5 bg-white border border-pink-200 rounded-lg text-pink-700">Pink Roses</a>
-              <a href="/roses?color=yellow" class="px-3 py-1.5 bg-white border border-amber-200 rounded-lg text-amber-700">Yellow Roses</a>
-              <a href="/roses?color=white" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-700">White Roses</a>
-            </div>
-          </div>
-
-          <div class="p-6 bg-amber-50/40 rounded-2xl border border-amber-100">
-            <h2 class="text-2xl font-bold text-slate-900 mb-2">Send Birthday and Anniversary Flowers in Hyderabad</h2>
-            <p class="text-slate-600 text-sm leading-relaxed mb-3">Brighten any room with golden sunflower bouquets, fragrant oriental lilies, and exotic hydrangea arrangements handpicked for longevity and vibrant aesthetics.</p>
-            <div class="flex flex-wrap gap-3 text-xs font-semibold">
-              <a href="/sunflowers" class="px-3 py-1.5 bg-white border border-amber-200 rounded-lg text-amber-800">Sunflowers</a>
-              <a href="/lilies" class="px-3 py-1.5 bg-white border border-amber-200 rounded-lg text-amber-800">Lilies</a>
-              <a href="/hydrangea" class="px-3 py-1.5 bg-white border border-amber-200 rounded-lg text-amber-800">Hydrangeas</a>
-            </div>
-          </div>
-
-          <div class="p-6 bg-purple-50/40 rounded-2xl border border-purple-100">
-            <h2 class="text-2xl font-bold text-slate-900 mb-2">Explore Cakes, Flowers and Gift Combos</h2>
-            <p class="text-slate-600 text-sm leading-relaxed mb-3">Pair farm-fresh floral bouquets with delectable gourmet bakery cakes (Dutch Truffle, Red Velvet, Black Forest) and gift baskets for seamless birthday and anniversary gifting in Hyderabad.</p>
-            <div class="flex flex-wrap gap-3 text-xs font-semibold">
-              <a href="/cakes" class="px-3 py-1.5 bg-white border border-purple-200 rounded-lg text-purple-700">Cakes Delivery</a>
-              <a href="/combos" class="px-3 py-1.5 bg-white border border-purple-200 rounded-lg text-purple-700">Flower &amp; Cake Combos</a>
-              <a href="/flower-baskets" class="px-3 py-1.5 bg-white border border-purple-200 rounded-lg text-purple-700">Flower Baskets</a>
-            </div>
-          </div>
-          <div class="p-6 bg-emerald-50/40 rounded-2xl border border-emerald-100">
-            <h2 class="text-2xl font-bold text-slate-900 mb-2">Buy Live Indoor &amp; Outdoor Plants Online in Hyderabad</h2>
-            <p class="text-slate-600 text-sm leading-relaxed mb-3">Explore jade plants, money plants, aglaonema plants, bonsai, snake plants, and peace lilies from our local Hyderabad plants nursery with thoughtful decorative planters.</p>
-            <div class="flex flex-wrap gap-3 text-xs font-semibold">
-              <a href="/shop/plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">All Plants Online</a>
-              <a href="/shop/indoor-plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">Indoor Plants</a>
-              <a href="/shop/outdoor-plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">Outdoor Plants</a>
-              <a href="/shop/live-plants" class="px-3 py-1.5 bg-white border border-emerald-200 rounded-lg text-emerald-800">Buy Live Plants</a>
-            </div>
+        <!-- Section 2: Shop by Category -->
+        <section class="category-highlights mb-12 space-y-6">
+          <h2 class="text-2xl font-bold text-slate-900">Shop Flowers, Cakes, Hampers &amp; Plants by Category</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Flower Bouquets</h3><p class="text-sm text-slate-600">Hand-tied fresh seasonal bouquets arranged daily at our Mehdipatnam studio.</p><a href="/bouquets">Explore Bouquets</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Rose Bouquets</h3><p class="text-sm text-slate-600">Red, pink, yellow, and white Dutch roses in classic to grand presentations.</p><a href="/roses">Explore Roses</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Tulips &amp; Exotic Orchids</h3><p class="text-sm text-slate-600">Long-lasting Dendrobium orchids and seasonal tulips for luxury gifting.</p><a href="/orchids">Explore Orchids</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Lilies &amp; Hydrangeas</h3><p class="text-sm text-slate-600">Fragrant Oriental lilies, pastel hydrangeas, and ruffled lisianthus arrangements.</p><a href="/lilies">Explore Lilies</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Flower Baskets &amp; Vases</h3><p class="text-sm text-slate-600">Ready-to-display woven baskets and glass vase arrangements.</p><a href="/flower-baskets">Explore Baskets</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Cakes &amp; Flower Combos</h3><p class="text-sm text-slate-600">Fresh Chocolate Truffle, Red Velvet, Black Forest, and Pineapple cake combos.</p><a href="/combos">Explore Combos</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Chocolates &amp; Gift Hampers</h3><p class="text-sm text-slate-600">Curated gift hampers and Ferrero Rocher chocolate bouquets.</p><a href="/gift-hampers">Explore Hampers</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Indoor &amp; Outdoor Plants</h3><p class="text-sm text-slate-600">Live indoor plants, outdoor greens, jade plants, money plants, and aglaonema planters.</p><a href="/shop/plants">Explore Plants</a></article>
           </div>
         </section>
-        <section class="featured-products mb-16">
+
+        ${featuredList.length > 0 ? `
+        <section class="featured-products mb-12">
           <h2 class="text-2xl font-bold text-slate-900 mb-6 text-center">Bestselling Bouquets &amp; Arrangements</h2>
           <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
             ${featuredList.map(p => `
               <article class="product-item border border-slate-200 rounded-2xl p-4 shadow-sm hover:shadow-md transition">
                 <a href="/product/${p._id}" class="block">
-                  <img src="${p.images && p.images[0] ? escapeHtml(p.images[0]) : ogImage}" alt="${escapeHtml(p.title)} - Handcrafted bouquet Hyderabad" class="w-full h-52 object-cover rounded-xl mb-3" loading="lazy" />
+                  <img src="${p.images && p.images[0] ? escapeHtml(p.images[0]) : ogImage}" alt="${escapeHtml(p.title)} — Spring Blossoms Florist Hyderabad" class="w-full h-52 object-cover rounded-xl mb-3" loading="lazy" />
                   <h3 class="font-bold text-slate-900 text-base mb-1">${escapeHtml(p.title)}</h3>
                   <p class="text-rose-600 font-bold">₹${p.price}</p>
                 </a>
               </article>
             `).join('')}
           </div>
-        </section>
+        </section>` : ''}
 
-        <!-- Why Choose Spring Blossoms Florist -->
-        <section class="why-choose-us mb-16 p-8 bg-gradient-to-br from-rose-50/50 to-pink-50/30 rounded-3xl border border-rose-100">
-          <h2 class="text-2xl font-bold text-slate-900 mb-6 text-center">Why Choose Spring Blossoms Florist?</h2>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div class="perk-card bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 mb-2">🌸 Farm-Fresh Flowers Daily</h3>
-              <p class="text-sm text-slate-600 leading-relaxed">Direct sourcing of Dutch roses, oriental lilies, orchids, and seasonal blossoms. Every stem is inspected for vibrancy and longevity before crafting your bouquet.</p>
-            </div>
-            <div class="perk-card bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 mb-2">⚡ Punctual Same-Day &amp; Midnight Delivery</h3>
-              <p class="text-sm text-slate-600 leading-relaxed">Order before 6:00 PM for same-day delivery. Book our popular midnight slot (11:00 PM – 11:59 PM) to ring in birthdays and anniversaries right on time.</p>
-            </div>
-            <div class="perk-card bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-              <h3 class="text-lg font-bold text-slate-900 mb-2">📍 Authentic Local Florist Studio</h3>
-              <p class="text-sm text-slate-600 leading-relaxed">Located at Mehdipatnam, Hyderabad. We personally prepare and hand-deliver your orders without passing them through impersonal courier networks.</p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Coverage Localities -->
-        <section class="delivery-coverage mb-16">
-          <h2 class="text-2xl font-bold text-slate-900 mb-4 text-center">Order Flowers Online with Convenient Delivery</h2>
-          <p class="text-center text-slate-600 max-w-3xl mx-auto mb-6 text-sm">
-            We deliver to over 100 pin codes across Hyderabad &amp; Secunderabad. Enjoy same-day flower delivery, midnight surprise slots, and free delivery on your 1st order and all orders ₹999+. Popular delivery hubs include Banjara Hills, Jubilee Hills, Gachibowli, Madhapur, Hitec City, Kondapur, Mehdipatnam, Begumpet, Secunderabad, Sainikpuri, Marredpally, Kukatpally, Miyapur, Dilsukhnagar, and LB Nagar.
+        <!-- Section 3 & 4: Occasions & Delivery Coverage -->
+        <section class="delivery-coverage mb-12">
+          <h2 class="text-2xl font-bold text-slate-900 mb-3">How Does Flower Delivery in Hyderabad &amp; Secunderabad Work?</h2>
+          <p class="text-slate-600 text-sm leading-relaxed mb-4">
+            Operating from our studio in Mehdipatnam, Hyderabad since July 2006, Spring Blossoms Florist delivers orders directly across serviceable Hyderabad and Secunderabad pin codes including Banjara Hills, Jubilee Hills, Gachibowli, Madhapur, HITEC City, Kondapur, Kukatpally, Miyapur, Manikonda, Begumpet, Secunderabad, Sainikpuri, Marredpally, Bowenpally, and ECIL. Orders placed before 6:00 PM IST qualify for same-day standard delivery (9:00 AM – 9:00 PM), alongside fixed-time and midnight (11:00 PM – 11:59 PM) slots.
           </p>
         </section>
 
-        <!-- FAQs Section -->
-        <section class="faq-section mb-16 max-w-3xl mx-auto">
-          <h2 class="text-2xl font-bold text-slate-900 mb-6 text-center">Frequently Asked Questions About Flower Delivery</h2>
+        <!-- Section 7: Always-Visible FAQs (100% Parity With FAQPage JSON-LD) -->
+        <section id="homepage-faq" class="faq-section mb-12 max-w-4xl mx-auto">
+          <h2 class="text-2xl font-bold text-slate-900 mb-6 text-center">Frequently Asked Questions About Spring Blossoms Florist</h2>
           <div class="space-y-4">
-            <div class="faq-item p-4 border border-slate-200 rounded-xl bg-white">
-              <h3 class="font-bold text-slate-900 mb-1">Do you offer same-day flower delivery in Hyderabad?</h3>
-              <p class="text-sm text-slate-600">Yes! Place your order during business hours and our local florists will handcraft and deliver your flowers within 2 to 4 hours anywhere in Hyderabad.</p>
-            </div>
-            <div class="faq-item p-4 border border-slate-200 rounded-xl bg-white">
-              <h3 class="font-bold text-slate-900 mb-1">What are your delivery charges?</h3>
-              <p class="text-sm text-slate-600">Free Delivery on your first order! Standard delivery is also FREE on all orders of ₹999 and above. Orders under ₹999 carry a nominal ₹150 delivery charge.</p>
-            </div>
-            <div class="faq-item p-4 border border-slate-200 rounded-xl bg-white">
-              <h3 class="font-bold text-slate-900 mb-1">Can I send flowers and a cake together as a combo?</h3>
-              <p class="text-sm text-slate-600">Absolutely! Choose from our curated combinations of fresh roses or lilies paired with Dutch Truffle, Red Velvet, or Black Forest cakes and personalized cards.</p>
-            </div>
+            ${homeFaqs.map((faq) => `
+              <article class="faq-item p-4 border border-slate-200 rounded-xl bg-white">
+                <h3 class="font-bold text-slate-900 mb-1">${escapeHtml(faq.question)}</h3>
+                <p class="text-sm text-slate-600">${escapeHtml(faq.answer)}</p>
+              </article>
+            `).join('')}
           </div>
         </section>
 
         <!-- Physical Studio Footer Details -->
         <footer class="studio-info pt-8 border-t border-slate-200 text-center text-xs text-slate-500">
-          <p class="font-bold text-slate-700 text-sm mb-1">${BRAND_NAME} Studio</p>
+          <p class="font-bold text-slate-700 text-sm mb-1">${BRAND_NAME} Studio (Est. July 2006)</p>
           <p>${STUDIO_ADDRESS.streetAddress}, ${STUDIO_ADDRESS.addressLocality}, ${STUDIO_ADDRESS.addressRegion} ${STUDIO_ADDRESS.postalCode}</p>
-          <p class="mt-1">Telephone: <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a> | Email: contact@sbflorist.in</p>
+          <p class="mt-1">Open Daily: 8:00 AM – 11:00 PM | Telephone: <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a> | Email: contact@sbflorist.in</p>
         </footer>
       </div>
     `;
