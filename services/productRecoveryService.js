@@ -237,7 +237,82 @@ const runOneTimeProductRecovery = async () => {
   return { restored: !existing, productId: RECOVERED_PRODUCT_DATA.id };
 };
 
+const TEST_ORDER_CLEANUP_KEY = 'cleanup_test_orders_261100318_261000225_v1';
+const TEST_ORDER_NUMBERS_TO_DELETE = ['261100318', '261000225'];
+
+/**
+ * One-time idempotent cleanup for test orders 261100318 & 261000225.
+ * Cascades OrderItem, OrderTimeline, Payment, DeliveryAssignment, VendorAssignment
+ * and also removes any linked test reviews if present.
+ */
+const runOneTimeTestOrderCleanup = async () => {
+  const alreadyDone = await prisma.setting.findUnique({
+    where: { key: TEST_ORDER_CLEANUP_KEY },
+  });
+  if (alreadyDone) {
+    return { skipped: true, reason: 'already_completed' };
+  }
+
+  const orders = await prisma.order.findMany({
+    where: { orderNumber: { in: TEST_ORDER_NUMBERS_TO_DELETE } },
+    select: { id: true, orderNumber: true },
+  });
+
+  const orderIds = orders.map((o) => o.id);
+  let deletedOrders = 0;
+
+  if (orderIds.length > 0) {
+    // Clean up any test reviews tied to those test order IDs (if any exist)
+    const linkedReviews = await prisma.review.findMany({
+      where: { orderId: { in: orderIds } },
+      select: { id: true, productId: true },
+    });
+    if (linkedReviews.length > 0) {
+      const reviewIds = linkedReviews.map((r) => r.id);
+      await prisma.review.deleteMany({ where: { id: { in: reviewIds } } });
+      try {
+        const { updateProductReviewStats } = require('./reviewDomainService');
+        const uniqueProdIds = Array.from(new Set(linkedReviews.map((r) => r.productId).filter(Boolean)));
+        for (const pid of uniqueProdIds) {
+          await updateProductReviewStats(pid);
+        }
+      } catch (_) {}
+    }
+
+    const res = await prisma.order.deleteMany({
+      where: { id: { in: orderIds } },
+    });
+    deletedOrders = res.count || 0;
+    console.log(
+      `✅ Deleted ${deletedOrders} test order(s): ${orders.map((o) => o.orderNumber).join(', ')}`
+    );
+  }
+
+  await prisma.setting.upsert({
+    where: { key: TEST_ORDER_CLEANUP_KEY },
+    update: {
+      data: {
+        cleanedAt: new Date().toISOString(),
+        orderNumbers: orders.map((o) => o.orderNumber),
+        deletedOrders,
+      },
+    },
+    create: {
+      id: TEST_ORDER_CLEANUP_KEY,
+      key: TEST_ORDER_CLEANUP_KEY,
+      data: {
+        cleanedAt: new Date().toISOString(),
+        orderNumbers: orders.map((o) => o.orderNumber),
+        deletedOrders,
+      },
+    },
+  });
+
+  return { deletedOrders, orderNumbers: orders.map((o) => o.orderNumber) };
+};
+
 module.exports = {
   runOneTimeProductRecovery,
+  runOneTimeTestOrderCleanup,
   RECOVERED_PRODUCT_DATA,
 };
