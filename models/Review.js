@@ -1,12 +1,46 @@
 const prisma = require('../config/prisma');
 
+const normalizeReviewProduct = (product, fallbackProductId = null) => {
+  if (!product) return fallbackProductId || null;
+  if (typeof product !== 'object') return product;
+
+  const prodId = product.id || product._id || fallbackProductId || null;
+  const rawImages = Array.isArray(product.images)
+    ? product.images
+        .map((img) => (typeof img === 'string' ? img : img?.url || ''))
+        .filter(Boolean)
+    : [];
+  const detailImages = Array.isArray(product.details?.images)
+    ? product.details.images.filter((img) => typeof img === 'string' && img.trim())
+    : [];
+  const images = rawImages.length > 0 ? rawImages : detailImages;
+
+  return {
+    ...product,
+    _id: prodId,
+    id: prodId,
+    title: product.title || product.name || 'Product',
+    name: product.name || product.title || 'Product',
+    slug: product.slug || '',
+    price:
+      product.price !== undefined && product.price !== null
+        ? Number(product.price)
+        : undefined,
+    category:
+      typeof product.category === 'string'
+        ? product.category
+        : product.details?.category || '',
+    images,
+  };
+};
+
 class ReviewDocument {
   constructor(data) {
     Object.assign(this, data);
     this._id = data.id || data._id;
     this.id = this._id;
     this.productId = data.productId || (data.product ? (data.product.id || data.product._id || data.product) : null);
-    this.product = data.product ? (typeof data.product === 'object' ? data.product : data.productId) : data.productId;
+    this.product = normalizeReviewProduct(data.product, this.productId);
     this.userId = data.userId || (data.user ? (data.user.id || data.user._id || data.user) : null);
     this.user = data.user || data.userId;
     this.qualityRating = data.qualityRating || null;
@@ -168,7 +202,18 @@ class QueryChain {
     try {
       const queryArgs = {
         where: this.where,
-        include: { user: true, product: true, images: true, replies: true },
+        include: {
+          user: true,
+          product: {
+            include: {
+              images: {
+                orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }],
+              },
+            },
+          },
+          images: true,
+          replies: true,
+        },
       };
 
       if (this.options.sort) {
@@ -283,7 +328,18 @@ class ReviewModel {
     }
     const query = prisma.review.findUnique({
       where: { id: String(id) },
-      include: { user: true, product: true, images: true, replies: true }
+      include: {
+        user: true,
+        product: {
+          include: {
+            images: {
+              orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }],
+            },
+          },
+        },
+        images: true,
+        replies: true,
+      },
     });
     return {
       populate() { return this; },
@@ -387,7 +443,18 @@ class ReviewModel {
       const updated = await prisma.review.update({
         where: { id: String(id) },
         data: dataToUpdate,
-        include: { user: true, images: true, replies: true }
+        include: {
+          user: true,
+          product: {
+            include: {
+              images: {
+                orderBy: [{ isPrimary: 'desc' }, { displayOrder: 'asc' }],
+              },
+            },
+          },
+          images: true,
+          replies: true,
+        }
       });
       return new ReviewDocument(updated);
     } catch (e) {
