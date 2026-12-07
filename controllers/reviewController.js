@@ -572,7 +572,11 @@ const deleteReview = async (req, res) => {
       return res.status(404).json({ message: "Review not found." });
     }
 
-    const isOwner = String(review.user) === String(req.user._id);
+    const reviewOwnerId =
+      review.userId ||
+      (typeof review.user === "object" && review.user ? review.user._id || review.user.id : review.user);
+    const currentUserId = req.user._id || req.user.id;
+    const isOwner = Boolean(reviewOwnerId && currentUserId && String(reviewOwnerId) === String(currentUserId));
     const isAdmin = req.user.role === "admin";
 
     if (!isOwner && !isAdmin) {
@@ -581,10 +585,16 @@ const deleteReview = async (req, res) => {
       });
     }
 
-    const productId = review.product;
+    const productId =
+      review.productId ||
+      (typeof review.product === "object" && review.product
+        ? review.product._id || review.product.id
+        : review.product);
     await deleteReviewRelations(review._id);
     await review.deleteOne();
-    await updateProductReviewStats(productId);
+    if (productId) {
+      await updateProductReviewStats(productId);
+    }
 
     return res.json({
       message: "Review deleted successfully.",
@@ -958,7 +968,14 @@ const moderateReview = async (req, res) => {
     await review.save();
 
     if (previousStatus !== review.status || rating !== undefined) {
-      await updateProductReviewStats(review.product);
+      const targetProductId =
+        review.productId ||
+        (typeof review.product === "object" && review.product
+          ? review.product._id || review.product.id
+          : review.product);
+      if (targetProductId) {
+        await updateProductReviewStats(targetProductId);
+      }
     }
 
     const updatedReview = await Review.findById(review._id)

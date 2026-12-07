@@ -168,6 +168,15 @@ class ReviewDocument {
     this._id = updated.id;
     return this;
   }
+
+  async deleteOne() {
+    const revId = this.id || this._id;
+    if (!revId) return { deletedCount: 0 };
+    await prisma.review.delete({
+      where: { id: String(revId) },
+    });
+    return { deletedCount: 1 };
+  }
 }
 
 const VALID_REVIEW_SORT_FIELDS = new Set([
@@ -461,6 +470,42 @@ class ReviewModel {
       console.error('Review.findByIdAndUpdate error:', e);
       return null;
     }
+  }
+
+  static async findByIdAndDelete(id) {
+    if (!id) return null;
+    try {
+      const deleted = await prisma.review.delete({
+        where: { id: String(id) },
+      });
+      return new ReviewDocument(deleted);
+    } catch (e) {
+      if (e?.code === 'P2025') return null;
+      throw e;
+    }
+  }
+
+  static async deleteOne(where = {}) {
+    const filter = cleanReviewWhere(where);
+    if (filter.id && typeof filter.id === 'string') {
+      try {
+        await prisma.review.delete({ where: { id: filter.id } });
+        return { deletedCount: 1 };
+      } catch (e) {
+        if (e?.code === 'P2025') return { deletedCount: 0 };
+        throw e;
+      }
+    }
+    const existing = await prisma.review.findFirst({ where: filter, select: { id: true } });
+    if (!existing) return { deletedCount: 0 };
+    await prisma.review.delete({ where: { id: existing.id } });
+    return { deletedCount: 1 };
+  }
+
+  static async deleteMany(where = {}) {
+    const filter = cleanReviewWhere(where);
+    const result = await prisma.review.deleteMany({ where: filter });
+    return { deletedCount: result.count || 0 };
   }
 
   static async countDocuments(where = {}) {

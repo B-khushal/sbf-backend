@@ -290,7 +290,15 @@ const deleteReviewRelations = async (reviewId) => {
   ]);
 };
 
-const updateProductReviewStats = async (productId) => {
+const updateProductReviewStats = async (rawProductId) => {
+  const productId =
+    typeof rawProductId === "object" && rawProductId
+      ? rawProductId._id || rawProductId.id
+      : rawProductId;
+  if (!productId) {
+    return null;
+  }
+
   const stats = await Review.getProductReviewStats(productId);
 
   await Product.findByIdAndUpdate(productId, {
