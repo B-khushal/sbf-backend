@@ -97,21 +97,33 @@ const formatW3cDate = (date) => {
 // Authoritative list of canonical public static & location pages (no trailing slash except root /)
 // Excludes auth-protected (/vendors-consent) and non-indexable utility/private routes
 const STATIC_PAGE_DEFS = [
-  { path: '/', lastmod: '2026-12-05' },
-  { path: '/shop', lastmod: '2026-12-05' },
-  { path: '/blog', lastmod: '2026-12-05' },
-  { path: '/flower-delivery-hyderabad', lastmod: '2026-12-05' },
-  { path: '/flower-delivery-secunderabad', lastmod: '2026-12-05' },
+  { path: '/', lastmod: '2026-12-07' },
+  { path: '/shop', lastmod: '2026-12-07' },
+  { path: '/blog', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-hyderabad', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-secunderabad', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-mehdipatnam', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-banjara-hills', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-jubilee-hills', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-gachibowli', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-hitech-city', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-madhapur', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-tolichowki', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-malakpet', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-kukatpally', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-kondapur', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-begumpet', lastmod: '2026-12-07' },
+  { path: '/flower-delivery-somajiguda', lastmod: '2026-12-07' },
   { path: '/valentine-special', lastmod: '2026-11-14' },
   { path: '/valentine-shop', lastmod: '2026-11-14' },
-  { path: '/about', lastmod: '2026-12-05' },
-  { path: '/contact', lastmod: '2026-12-05' },
-  { path: '/shipping', lastmod: '2026-12-05' },
-  { path: '/privacy', lastmod: '2026-12-05' },
-  { path: '/terms', lastmod: '2026-12-05' },
-  { path: '/refund-policy', lastmod: '2026-12-05' },
-  { path: '/cancellation-policy', lastmod: '2026-12-05' },
-  { path: '/faq', lastmod: '2026-12-05' }
+  { path: '/about', lastmod: '2026-12-07' },
+  { path: '/contact', lastmod: '2026-12-07' },
+  { path: '/shipping', lastmod: '2026-12-07' },
+  { path: '/privacy', lastmod: '2026-12-07' },
+  { path: '/terms', lastmod: '2026-12-07' },
+  { path: '/refund-policy', lastmod: '2026-12-07' },
+  { path: '/cancellation-policy', lastmod: '2026-12-07' },
+  { path: '/faq', lastmod: '2026-12-07' }
 ];
 
 // Reserved static paths to prevent duplicate category inclusion
@@ -700,6 +712,18 @@ const getSitemapData = async (type = 'index') => {
     '/blog': 'Flower & Gifting Guides Blog — Spring Blossoms Florist',
     '/flower-delivery-hyderabad': 'Flower Delivery in Hyderabad (Local Hub)',
     '/flower-delivery-secunderabad': 'Flower Delivery in Secunderabad (Local Hub)',
+    '/flower-delivery-mehdipatnam': 'Flower Delivery in Mehdipatnam, Hyderabad (Studio HQ)',
+    '/flower-delivery-banjara-hills': 'Flower Delivery in Banjara Hills, Hyderabad',
+    '/flower-delivery-jubilee-hills': 'Flower Delivery in Jubilee Hills, Hyderabad',
+    '/flower-delivery-gachibowli': 'Flower Delivery in Gachibowli, Hyderabad',
+    '/flower-delivery-hitech-city': 'Flower Delivery in HITEC City, Hyderabad',
+    '/flower-delivery-madhapur': 'Flower Delivery in Madhapur, Hyderabad',
+    '/flower-delivery-tolichowki': 'Flower Delivery in Tolichowki, Hyderabad',
+    '/flower-delivery-malakpet': 'Flower Delivery in Malakpet, Hyderabad',
+    '/flower-delivery-kukatpally': 'Flower Delivery in Kukatpally, Hyderabad',
+    '/flower-delivery-kondapur': 'Flower Delivery in Kondapur, Hyderabad',
+    '/flower-delivery-begumpet': 'Flower Delivery in Begumpet, Hyderabad',
+    '/flower-delivery-somajiguda': 'Flower Delivery in Somajiguda, Hyderabad',
     '/valentine-special': 'Valentine\'s Special Gifts Experience',
     '/valentine-shop': 'Valentine\'s Day Shop',
     '/about': 'About Spring Blossoms Florist',
@@ -1439,13 +1463,10 @@ const generateRobotsTxt = () => {
 User-agent: *
 Allow: /
 
-# Private back-office & non-public API paths
-# Auth, cart, checkout, profile & vendor signup pages remain crawlable with
-# X-Robots-Tag & meta robots noindex, nofollow so Google cleanly drops them
-# without "Indexed, though blocked by robots.txt" warnings.
-Disallow: /admin/
-Disallow: /dashboard/
-Disallow: /marketing/
+# Non-public API endpoints
+# Admin, dashboard, marketing, auth, cart, checkout, wishlist & profile routes
+# remain crawlable with X-Robots-Tag and meta robots noindex so search engines
+# cleanly de-index them without "Indexed, though blocked by robots.txt" issues.
 Disallow: /api/
 
 Sitemap: ${SITE_URL}/sitemap.xml
@@ -2896,6 +2917,18 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/blog',
   '/flower-delivery-hyderabad',
   '/flower-delivery-secunderabad',
+  '/flower-delivery-mehdipatnam',
+  '/flower-delivery-banjara-hills',
+  '/flower-delivery-jubilee-hills',
+  '/flower-delivery-gachibowli',
+  '/flower-delivery-hitech-city',
+  '/flower-delivery-madhapur',
+  '/flower-delivery-tolichowki',
+  '/flower-delivery-malakpet',
+  '/flower-delivery-kukatpally',
+  '/flower-delivery-kondapur',
+  '/flower-delivery-begumpet',
+  '/flower-delivery-somajiguda',
   '/valentine-special',
   '/valentine-shop',
   '/occasions',
@@ -2916,7 +2949,6 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/shop/live-plants',
   '/shop/succulents',
   '/shop/air-purifying',
-  '/shop/bouquets',
   '/shop/chocolates',
   '/shop/budget-friendly',
   '/occasions/romance',
@@ -2935,6 +2967,10 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/occasions/womens-day',
   '/occasions/valentines-day',
   '/occasions/friendship-day',
+  '/occasions/teachers-day',
+  '/occasions/diwali',
+  '/occasions/christmas',
+  '/occasions/new-year',
 ]);
 
 const EXPLICIT_PERMANENT_REDIRECTS = {
@@ -2953,8 +2989,20 @@ const EXPLICIT_PERMANENT_REDIRECTS = {
   '/vases': '/vase',
   '/chocolate-bouquet': '/chocolate-bouquets',
   '/shop/garden-plants': '/shop/outdoor-plants',
+  '/shop/bouquets': '/bouquets',
   '/tulips': '/bouquets',
   '/shop/tulips': '/bouquets',
+  '/romance': '/occasions/romance',
+  '/occasions/love': '/occasions/romance',
+  '/occasions/romantic': '/occasions/romance',
+  '/flower-delivery-hyderabad/secunderabad': '/flower-delivery-secunderabad',
+  '/category/bouquets': '/bouquets',
+  '/flower-delivery': '/flower-delivery-hyderabad',
+  '/same-day-flower-delivery': '/flower-delivery-hyderabad',
+  '/flower-bouquets': '/bouquets',
+  '/lily-bouquets': '/lilies',
+  '/orchid-flowers': '/orchids',
+  '/red-roses': '/roses',
 };
 
 const PERMANENTLY_GONE_PATHS = new Set([
@@ -3060,6 +3108,14 @@ const resolvePublicRouteStatus = async (rawPath) => {
 
   if (EXPLICIT_PERMANENT_REDIRECTS[lowerPath]) {
     return cacheAndReturn({ status: 301, redirectTo: EXPLICIT_PERMANENT_REDIRECTS[lowerPath] });
+  }
+
+  // Legacy /category/:slug URLs permanently redirect to canonical /:slug
+  const legacyCategoryMatch = lowerPath.match(/^\/category\/([a-z0-9-]+)$/);
+  if (legacyCategoryMatch) {
+    const slug = legacyCategoryMatch[1];
+    const target = EXPLICIT_PERMANENT_REDIRECTS[`/${slug}`] || `/${slug}`;
+    return cacheAndReturn({ status: 301, redirectTo: target });
   }
 
   if (STATIC_PUBLIC_PATHS.has(lowerPath)) {
