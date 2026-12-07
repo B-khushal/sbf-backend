@@ -629,11 +629,13 @@ const createReplyRecord = async ({ req, review, message, parentReplyId = null })
   review.lastActivityAt = new Date();
 
   if (reply.isAdminReply) {
-    review.response = {
+    const officialPayload = {
       text: reply.message,
-      respondedBy: req.user._id,
+      respondedBy: req.user._id || req.user.id,
       respondedAt: reply.createdAt,
     };
+    review.officialResponse = officialPayload;
+    review.response = officialPayload;
   }
 
   await review.save();

@@ -162,19 +162,26 @@ const buildReplyTree = (replies) => {
   const roots = [];
 
   replies.forEach((reply) => {
-    replyMap.set(String(reply._id), {
-      _id: reply._id,
-      review: reply.review,
+    const isAdmin = Boolean(reply.isAdminReply || reply.isOfficial);
+    const messageText = reply.message || reply.replyText || "";
+    if (!messageText) return;
+
+    replyMap.set(String(reply._id || reply.id), {
+      _id: reply._id || reply.id,
+      review: reply.review || reply.reviewId,
       parentReply: reply.parentReply || null,
-      message: reply.message,
-      authorRole: reply.authorRole,
-      authorName: reply.authorName,
-      isAdminReply: reply.isAdminReply,
+      message: messageText,
+      authorRole: reply.authorRole || (isAdmin ? "admin" : "user"),
+      authorName:
+        reply.authorName ||
+        reply.user?.name ||
+        (isAdmin ? "Spring Blossoms Florist" : "Customer"),
+      isAdminReply: isAdmin,
       createdAt: reply.createdAt,
       updatedAt: reply.updatedAt,
       user: reply.user
         ? {
-            _id: reply.user._id,
+            _id: reply.user._id || reply.user.id,
             name: reply.user.name,
             role: reply.user.role,
           }
@@ -199,7 +206,7 @@ const enrichReviews = async (reviews, viewerId = null) => {
     return [];
   }
 
-  const reviewIds = reviews.map((review) => review._id);
+  const reviewIds = reviews.map((review) => review._id || review.id);
 
   const [images, replies, viewerLikes] = await Promise.all([
     ReviewImage.find({ review: { $in: reviewIds } })
@@ -214,12 +221,32 @@ const enrichReviews = async (reviews, viewerId = null) => {
       : Promise.resolve([]),
   ]);
 
+  const replyUserIds = Array.from(
+    new Set(
+      replies
+        .map((r) => r.userId || (typeof r.user === "string" ? r.user : r.user?._id || r.user?.id))
+        .filter(Boolean)
+        .map(String)
+    )
+  );
+  const replyUserMap = new Map();
+  if (replyUserIds.length > 0) {
+    try {
+      const prisma = require("../config/prisma");
+      const users = await prisma.user.findMany({
+        where: { id: { in: replyUserIds } },
+        select: { id: true, name: true, role: true },
+      });
+      users.forEach((u) => replyUserMap.set(String(u.id), u));
+    } catch (_) {}
+  }
+
   const imageMap = new Map();
   images.forEach((image) => {
-    const key = String(image.review);
+    const key = String(image.reviewId || image.review);
     const current = imageMap.get(key) || [];
     current.push({
-      _id: image._id,
+      _id: image._id || image.id,
       url: image.url,
       publicId: image.publicId,
       alt: image.alt,
@@ -230,18 +257,57 @@ const enrichReviews = async (reviews, viewerId = null) => {
 
   const replyMap = new Map();
   replies.forEach((reply) => {
-    const key = String(reply.review);
+    const key = String(reply.reviewId || reply.review);
+    const matchedUser = reply.userId ? replyUserMap.get(String(reply.userId)) : null;
+    const isAdmin = Boolean(
+      reply.isOfficial ||
+        reply.isAdminReply ||
+        (matchedUser && ["admin", "vendor"].includes(matchedUser.role))
+    );
+    const normalizedReply = {
+      ...(typeof reply.toObject === "function" ? reply.toObject() : reply),
+      review: key,
+      message: reply.message || reply.replyText || "",
+      isAdminReply: isAdmin,
+      authorRole: matchedUser?.role || (isAdmin ? "admin" : "user"),
+      authorName: isAdmin
+        ? "Spring Blossoms Florist"
+        : matchedUser?.name || reply.authorName || "Customer",
+      user: matchedUser
+        ? { _id: matchedUser.id, name: matchedUser.name, role: matchedUser.role }
+        : null,
+    };
     const current = replyMap.get(key) || [];
-    current.push(reply);
+    current.push(normalizedReply);
     replyMap.set(key, current);
   });
 
-  const likedReviewIds = new Set(viewerLikes.map((like) => String(like.review)));
+  const likedReviewIds = new Set(
+    viewerLikes.map((like) => String(like.reviewId || like.review))
+  );
 
   return reviews.map((review) => {
     const reviewObject = typeof review.toObject === "function" ? review.toObject() : { ...review };
-    const imageEntries = imageMap.get(String(reviewObject._id)) || [];
-    const replyEntries = replyMap.get(String(reviewObject._id)) || [];
+    const reviewIdStr = String(reviewObject._id || reviewObject.id);
+    const imageEntries = imageMap.get(reviewIdStr) || [];
+    const replyEntries = [...(replyMap.get(reviewIdStr) || [])];
+
+    // Fallback: if officialResponse JSON was saved directly on Review without a ReviewReply row
+    const legacyResp = reviewObject.officialResponse || reviewObject.response;
+    if (replyEntries.length === 0 && legacyResp && typeof legacyResp === "object" && legacyResp.text) {
+      replyEntries.push({
+        _id: `official_${reviewIdStr}`,
+        review: reviewIdStr,
+        message: legacyResp.text,
+        isAdminReply: true,
+        authorRole: "admin",
+        authorName: "Spring Blossoms Florist",
+        createdAt: legacyResp.respondedAt || reviewObject.updatedAt || reviewObject.createdAt,
+        parentReply: null,
+        user: null,
+      });
+    }
+
     const replyTree = buildReplyTree(replyEntries);
     const latestAdminReply = [...replyEntries]
       .reverse()
@@ -253,10 +319,10 @@ const enrichReviews = async (reviews, viewerId = null) => {
       totalVotes: reviewObject.totalVotes || 0,
       imageCount: reviewObject.imageCount ?? imageEntries.length,
       replyCount: reviewObject.replyCount ?? replyEntries.length,
-      images: imageEntries.map((image) => image.url),
+      images: imageEntries.length ? imageEntries.map((image) => image.url) : (reviewObject.images || []),
       imageEntries,
       replies: replyTree,
-      likedByViewer: likedReviewIds.has(String(reviewObject._id)),
+      likedByViewer: likedReviewIds.has(reviewIdStr),
       response: latestAdminReply
         ? {
             text: latestAdminReply.message,
@@ -268,11 +334,11 @@ const enrichReviews = async (reviews, viewerId = null) => {
                   role: latestAdminReply.user.role,
                 }
               : {
-                  name: latestAdminReply.authorName,
-                  role: latestAdminReply.authorRole,
+                  name: latestAdminReply.authorName || "Spring Blossoms Florist",
+                  role: latestAdminReply.authorRole || "admin",
                 },
           }
-        : reviewObject.response,
+        : legacyResp || null,
     };
   });
 };
