@@ -277,6 +277,14 @@ const startServer = async () => {
       console.error('⚠️ Occasions seeding failed:', occasionSeedErr);
     }
 
+    // One-time recovery for accidentally deleted product (Pink Roses & Orchid Elegance Bouquet)
+    try {
+      const { runOneTimeProductRecovery } = require('./services/productRecoveryService');
+      await runOneTimeProductRecovery();
+    } catch (recoveryErr) {
+      console.error('⚠️ One-time product recovery failed:', recoveryErr.message);
+    }
+
     // Initialize default delivery settings and zones
     try {
       const DeliverySetting = require('./models/DeliverySetting');
