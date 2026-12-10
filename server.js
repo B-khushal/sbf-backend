@@ -697,7 +697,9 @@ const startServer = async () => {
     app.use('/api/orders', require('./routes/orderRoutes'));
     app.use('/api/external', require('./routes/externalOrderRoutes'));
     app.use('/api/auth', require('./routes/authRoutes'));
-    app.use('/api/uploads', require('./routes/uploadRoutes'));
+    const uploadRoutes = require('./routes/uploadRoutes');
+    app.use('/api/uploads', uploadRoutes);
+    app.use('/api/upload', uploadRoutes);
     app.use('/api/notifications', require('./routes/notificationRoutes'));
     app.use('/api/cart', require('./routes/cartRoutes'));
     app.use('/api/wishlist', require('./routes/wishlistRoutes'));
