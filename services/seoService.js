@@ -139,9 +139,9 @@ const normalizeCanonicalCategoryPath = (cat) => {
     return '/shop/budget-friendly';
   }
 
-  // Plants redirects from /plants to canonical /shop/plants in App.tsx
-  if (cat.slug === 'plants' || cat.categoryUrl === '/plants') {
-    return '/shop/plants';
+  // Plants canonical URL is /plants (dedicated botanical shopping page)
+  if (cat.slug === 'plants' || cat.categoryUrl === '/plants' || cat.categoryUrl === '/shop/plants') {
+    return '/plants';
   }
 
   // Deduplicate known category aliases to their canonical URL
@@ -238,7 +238,7 @@ const buildCanonicalCategoryItems = async () => {
 
   // Ensure canonical plant hub & core plant collection routes are indexed without duplicates
   const canonicalPlantRoutes = [
-    { slug: 'plants', name: 'Buy Plants Online in Hyderabad', cleanPath: '/shop/plants' },
+    { slug: 'plants', name: 'Plants Online | Indoor Plants & Green Collections', cleanPath: '/plants' },
     { slug: 'indoor-plants', name: 'Indoor Plants Online in Hyderabad', cleanPath: '/shop/indoor-plants' },
     { slug: 'outdoor-plants', name: 'Outdoor Plants Online in Hyderabad', cleanPath: '/shop/outdoor-plants' },
     { slug: 'live-plants', name: 'Buy Live Plants Online in Hyderabad', cleanPath: '/shop/live-plants' }
@@ -1776,7 +1776,7 @@ const renderCrawlerHtml = async (reqPath) => {
         { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` }
       ];
       if (productIntent.isPlant) {
-        breadcrumbItems.push({ '@type': 'ListItem', position: 3, name: 'Plants', item: `${SITE_URL}/shop/plants` });
+        breadcrumbItems.push({ '@type': 'ListItem', position: 3, name: 'Plants', item: `${SITE_URL}/plants` });
         breadcrumbItems.push({ '@type': 'ListItem', position: 4, name: product.title, item: canonicalUrl });
       } else {
         breadcrumbItems.push({ '@type': 'ListItem', position: 3, name: product.title, item: canonicalUrl });
@@ -1793,7 +1793,7 @@ const renderCrawlerHtml = async (reqPath) => {
       bodyContent = `
         <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
           <nav aria-label="Breadcrumb" class="text-sm mb-4">
-            <a href="/">Home</a> &gt; <a href="/shop">Shop</a>${productIntent.isPlant ? ' &gt; <a href="/shop/plants">Plants</a>' : ''} &gt; <span>${escapeHtml(product.title)}</span>
+            <a href="/">Home</a> &gt; <a href="/shop">Shop</a>${productIntent.isPlant ? ' &gt; <a href="/plants">Plants</a>' : ''} &gt; <span>${escapeHtml(product.title)}</span>
           </nav>
           <article class="product-summary grid grid-cols-1 md:grid-cols-2 gap-8">
             <div class="product-media">
@@ -1814,7 +1814,7 @@ const renderCrawlerHtml = async (reqPath) => {
               </div>
               <div class="store-contact text-sm text-slate-600">
                 <p>Curated with love by <strong>Spring Blossoms Florist</strong>, Mehdipatnam Studio, Hyderabad.</p>
-                <p>${productIntent.isPlant ? 'Need custom planters, plant duos, or gift hampers? Explore <a href="/shop/plants">Plants Online</a> or call our studio:' : 'Need custom flowers? Call our florist studio directly:'} <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a></p>
+                <p>${productIntent.isPlant ? 'Need custom planters, plant duos, or gift hampers? Explore <a href="/plants">Plants Online</a> or call our studio:' : 'Need custom flowers? Call our florist studio directly:'} <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a></p>
               </div>
             </div>
           </article>
@@ -2274,7 +2274,7 @@ const renderCrawlerHtml = async (reqPath) => {
           <a href="/roses">Rose Bouquets</a>
           <a href="/cakes">Cakes</a>
           <a href="/combos">Combos</a>
-          <a href="/shop/plants">Buy Plants Online</a>
+          <a href="/plants">Buy Plants Online</a>
           <a href="/flower-delivery-hyderabad">Hyderabad Delivery</a>
           <a href="/flower-delivery-secunderabad">Secunderabad Delivery</a>
         </nav>
@@ -2289,10 +2289,10 @@ const renderCrawlerHtml = async (reqPath) => {
 
     const PLANT_SSR_CONFIGS = {
       'plants': {
-        title: 'Buy Plants Online in Hyderabad | Spring Blossoms Florist',
-        description: 'Buy live plants online from Spring Blossoms Florist. Explore indoor plants, outdoor plants, jade plants and money plants with delivery in Hyderabad.',
-        h1: 'Buy Plants Online in Hyderabad',
-        canonicalPath: '/shop/plants',
+        title: 'Plants Online | Indoor Plants & Green Collections – Spring Blossoms Florist',
+        description: 'Shop beautiful indoor plants at Spring Blossoms Florist. Discover air-purifying plants, flowering plants, succulents and low-maintenance greenery to elevate your space.',
+        h1: 'The Art of Living Green',
+        canonicalPath: '/plants',
         name: 'Plants',
         h2s: [
           { h2: 'Explore Our Indoor and Outdoor Plants', body: 'Discover vibrant indoor and outdoor plants curated at our Hyderabad online plants nursery in ceramic, terracotta, panda, and gold-tone metal planters.' },
@@ -2427,7 +2427,7 @@ const renderCrawlerHtml = async (reqPath) => {
         { '@type': 'ListItem', position: 2, name: 'Shop', item: `${SITE_URL}/shop` }
       ];
       if (plantSsr && candidateSlug !== 'plants') {
-        breadcrumbList.push({ '@type': 'ListItem', position: 3, name: 'Plants', item: `${SITE_URL}/shop/plants` });
+        breadcrumbList.push({ '@type': 'ListItem', position: 3, name: 'Plants', item: `${SITE_URL}/plants` });
         breadcrumbList.push({ '@type': 'ListItem', position: 4, name: entityName, item: canonicalUrl });
       } else {
         breadcrumbList.push({ '@type': 'ListItem', position: 3, name: entityName, item: canonicalUrl });
@@ -2502,7 +2502,7 @@ const renderCrawlerHtml = async (reqPath) => {
       bodyContent = `
         <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
           <nav aria-label="Breadcrumb" class="text-sm mb-4">
-            <a href="/">Home</a> &gt; <a href="/shop">Shop</a>${plantSsr && candidateSlug !== 'plants' ? ' &gt; <a href="/shop/plants">Plants</a>' : ''} &gt; <span>${escapeHtml(entityName)}</span>
+            <a href="/">Home</a> &gt; <a href="/shop">Shop</a>${plantSsr && candidateSlug !== 'plants' ? ' &gt; <a href="/plants">Plants</a>' : ''} &gt; <span>${escapeHtml(entityName)}</span>
           </nav>
           <header class="mb-8">
             <h1 class="text-3xl font-extrabold text-slate-900 mb-3">${escapeHtml(pageH1)}</h1>
@@ -2510,7 +2510,7 @@ const renderCrawlerHtml = async (reqPath) => {
           </header>
           ${plantSsr ? `
             <nav aria-label="Plant collections" class="flex flex-wrap gap-3 mb-8 text-sm font-semibold">
-              <a href="/shop/plants">All Plants Online</a>
+              <a href="/plants">All Plants Online</a>
               <a href="/shop/indoor-plants">Indoor Plants</a>
               <a href="/shop/outdoor-plants">Outdoor Plants</a>
               <a href="/shop/live-plants">Buy Live Plants Online</a>
@@ -2754,7 +2754,7 @@ const renderCrawlerHtml = async (reqPath) => {
             <li><a href="/carnation" class="hover:text-rose-600">Carnations</a></li>
             <li><a href="/cakes" class="hover:text-rose-600">Cakes</a></li>
             <li><a href="/combos" class="hover:text-rose-600">Combos</a></li>
-            <li><a href="/shop/plants" class="hover:text-rose-600">Plants Online</a></li>
+            <li><a href="/plants" class="hover:text-rose-600">Plants Online</a></li>
             <li><a href="/shop/indoor-plants" class="hover:text-rose-600">Indoor Plants</a></li>
             <li><a href="/shop/outdoor-plants" class="hover:text-rose-600">Outdoor Plants</a></li>
             <li><a href="/blog" class="hover:text-rose-600">Floral Blog</a></li>
@@ -2793,7 +2793,7 @@ const renderCrawlerHtml = async (reqPath) => {
             <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Flower Baskets &amp; Vases</h3><p class="text-sm text-slate-600">Ready-to-display woven baskets and glass vase arrangements.</p><a href="/flower-baskets">Explore Baskets</a></article>
             <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Cakes &amp; Flower Combos</h3><p class="text-sm text-slate-600">Fresh Chocolate Truffle, Red Velvet, Black Forest, and Pineapple cake combos.</p><a href="/combos">Explore Combos</a></article>
             <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Chocolates &amp; Gift Hampers</h3><p class="text-sm text-slate-600">Curated gift hampers and Ferrero Rocher chocolate bouquets.</p><a href="/gift-hampers">Explore Hampers</a></article>
-            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Indoor &amp; Outdoor Plants</h3><p class="text-sm text-slate-600">Live indoor plants, outdoor greens, jade plants, money plants, and aglaonema planters.</p><a href="/shop/plants">Explore Plants</a></article>
+            <article class="p-4 border border-slate-200 rounded-xl bg-white"><h3 class="font-bold">Indoor &amp; Outdoor Plants</h3><p class="text-sm text-slate-600">Live indoor plants, outdoor greens, jade plants, money plants, and aglaonema planters.</p><a href="/plants">Explore Plants</a></article>
           </div>
         </section>
 
@@ -2943,7 +2943,7 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/combos',
   '/shop/cakes',
   '/shop/combos',
-  '/shop/plants',
+  '/plants',
   '/shop/indoor-plants',
   '/shop/outdoor-plants',
   '/shop/live-plants',
@@ -2982,7 +2982,7 @@ const EXPLICIT_PERMANENT_REDIRECTS = {
   '/cakes/chocolate-cakes': '/chocolate-cakes',
   '/cakes/black-forest-cakes': '/black-forest-cakes',
   '/cakes/birthday-cakes': '/birthday-cakes',
-  '/plants': '/shop/plants',
+  '/shop/plants': '/plants',
   '/budget-friendly': '/shop/budget-friendly',
   '/returns': '/refund-policy',
   '/faqs': '/faq',
