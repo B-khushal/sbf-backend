@@ -976,8 +976,8 @@ const renderSitemapUiHtml = async (type = 'index') => {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(currentTitle)} | ${BRAND_NAME}</title>
-  <link rel="icon" type="image/x-icon" href="/favicons/favicon.ico?v=2">
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png?v=2">
+  <link rel="icon" type="image/x-icon" href="/favicons/favicon.ico?v=3">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png?v=3">
   <style>
     :root {
       --primary: #be123c;
@@ -1529,7 +1529,7 @@ const renderCrawlerHtml = async (reqPath) => {
   let pageTitle = 'Spring Blossoms Florist | Buy Flowers & Gifts Online in India';
   let metaDescription = 'Order fresh flower bouquets, roses, cakes, and gift hampers online from Spring Blossoms Florist. Celebrate birthdays, anniversaries, and special occasions with same-day delivery in Hyderabad.';
   let canonicalUrl = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath}`;
-  let ogImage = `${SITE_URL}/images/og-preview.jpg`;
+  let ogImage = `${SITE_URL}/images/og-preview.jpg?v=3`;
   let ogType = 'website';
   let structuredData = [];
   let bodyContent = '';
