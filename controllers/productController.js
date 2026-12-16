@@ -470,7 +470,9 @@ const createProduct = asyncHandler(async (req, res) => {
     discount: discount || 0,
     discountType: discountType || 'percentage',
     discountPrice: discountPrice !== undefined && discountPrice !== null && discountPrice !== '' ? Number(discountPrice) : null,
-    comparePrice: comparePrice !== undefined && comparePrice !== null && comparePrice !== '' ? Number(comparePrice) : (discountPrice && Number(discountPrice) < Number(price) ? Number(price) : null),
+    comparePrice: (Number(discount || 0) > 0 || (discountPrice && Number(discountPrice) > 0 && Number(discountPrice) < Number(price)))
+      ? (comparePrice !== undefined && comparePrice !== null && comparePrice !== '' && Number(comparePrice) > Number(price) ? Number(comparePrice) : Number(price))
+      : null,
     category,
     categories: categories || [],
     countInStock,
@@ -687,7 +689,9 @@ const updateProduct = asyncHandler(async (req, res) => {
       discount: discount || 0,
       discountType: discountType || 'percentage',
       discountPrice: discountPrice !== undefined && discountPrice !== null && discountPrice !== '' ? Number(discountPrice) : null,
-      comparePrice: comparePrice !== undefined && comparePrice !== null && comparePrice !== '' ? Number(comparePrice) : (discountPrice && Number(discountPrice) < Number(price) ? Number(price) : null),
+      comparePrice: (Number(discount || 0) > 0 || (discountPrice && Number(discountPrice) > 0 && Number(discountPrice) < Number(price)))
+        ? (comparePrice !== undefined && comparePrice !== null && comparePrice !== '' && Number(comparePrice) > Number(price) ? Number(comparePrice) : Number(price))
+        : null,
       category,
       categories: categories || [],
       countInStock,
