@@ -97,23 +97,41 @@ const formatW3cDate = (date) => {
 // Authoritative list of canonical public static & location pages (no trailing slash except root /)
 // Excludes auth-protected (/vendors-consent) and non-indexable utility/private routes
 const STATIC_PAGE_DEFS = [
-  { path: '/', lastmod: '2026-12-07' },
-  { path: '/shop', lastmod: '2026-12-07' },
-  { path: '/blog', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-hyderabad', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-secunderabad', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-mehdipatnam', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-banjara-hills', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-jubilee-hills', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-gachibowli', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-hitech-city', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-madhapur', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-tolichowki', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-malakpet', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-kukatpally', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-kondapur', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-begumpet', lastmod: '2026-12-07' },
-  { path: '/flower-delivery-somajiguda', lastmod: '2026-12-07' },
+  { path: '/', lastmod: '2026-12-17' },
+  { path: '/shop', lastmod: '2026-12-17' },
+  { path: '/blog', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-hyderabad', lastmod: '2026-12-17' },
+  { path: '/cake-delivery-hyderabad', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-secunderabad', lastmod: '2026-12-17' },
+  { path: '/cake-delivery-secunderabad', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-mehdipatnam', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-banjara-hills', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-jubilee-hills', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-gachibowli', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-hitech-city', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-madhapur', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-abids', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-narsingi', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-attapur', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-budvel', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-tolichowki', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-malakpet', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-kukatpally', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-kondapur', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-begumpet', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-somajiguda', lastmod: '2026-12-17' },
+  { path: '/flower-delivery-sainikpuri', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-gachibowli', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-jubilee-hills', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-banjara-hills', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-madhapur', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-hitec-city', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-abids', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-narsingi', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-attapur', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-mehdipatnam', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-kukatpally', lastmod: '2026-12-17' },
+  { path: '/local/cake-delivery-kondapur', lastmod: '2026-12-17' },
   { path: '/valentine-special', lastmod: '2026-11-14' },
   { path: '/valentine-shop', lastmod: '2026-11-14' },
   { path: '/about', lastmod: '2026-12-07' },
@@ -552,11 +570,11 @@ const generateSitemapIndexXml = async (forceRefresh = false) => {
   const prisma = require('../config/prisma');
 
   // Discover latest modification dates for each child sitemap
-  let latestPagesDate = '2026-11-08';
-  let latestCatDate = '2026-10-27';
+  let latestPagesDate = '2026-12-17';
+  let latestCatDate = '2026-12-17';
   let latestProdDate = '2026-10-27';
   let latestOccDate = '2026-10-28';
-  let latestBlogDate = '2026-11-08';
+  let latestBlogDate = '2026-12-17';
 
   try {
     const latestProd = await prisma.product.findFirst({
@@ -711,19 +729,37 @@ const getSitemapData = async (type = 'index') => {
     '/shop': 'Shop All Flowers & Gifts',
     '/blog': 'Flower & Gifting Guides Blog — Spring Blossoms Florist',
     '/flower-delivery-hyderabad': 'Flower Delivery in Hyderabad (Local Hub)',
+    '/cake-delivery-hyderabad': 'Cake Delivery in Hyderabad (Local Hub)',
     '/flower-delivery-secunderabad': 'Flower Delivery in Secunderabad (Local Hub)',
+    '/cake-delivery-secunderabad': 'Cake Delivery in Secunderabad (Local Hub)',
     '/flower-delivery-mehdipatnam': 'Flower Delivery in Mehdipatnam, Hyderabad (Studio HQ)',
     '/flower-delivery-banjara-hills': 'Flower Delivery in Banjara Hills, Hyderabad',
     '/flower-delivery-jubilee-hills': 'Flower Delivery in Jubilee Hills, Hyderabad',
     '/flower-delivery-gachibowli': 'Flower Delivery in Gachibowli, Hyderabad',
     '/flower-delivery-hitech-city': 'Flower Delivery in HITEC City, Hyderabad',
     '/flower-delivery-madhapur': 'Flower Delivery in Madhapur, Hyderabad',
+    '/flower-delivery-abids': 'Flower Delivery in Abids, Hyderabad',
+    '/flower-delivery-narsingi': 'Flower Delivery in Narsingi, Hyderabad',
+    '/flower-delivery-attapur': 'Flower Delivery in Attapur, Hyderabad',
+    '/flower-delivery-budvel': 'Flower & Cake Delivery in Budvel, Hyderabad',
     '/flower-delivery-tolichowki': 'Flower Delivery in Tolichowki, Hyderabad',
     '/flower-delivery-malakpet': 'Flower Delivery in Malakpet, Hyderabad',
     '/flower-delivery-kukatpally': 'Flower Delivery in Kukatpally, Hyderabad',
     '/flower-delivery-kondapur': 'Flower Delivery in Kondapur, Hyderabad',
     '/flower-delivery-begumpet': 'Flower Delivery in Begumpet, Hyderabad',
     '/flower-delivery-somajiguda': 'Flower Delivery in Somajiguda, Hyderabad',
+    '/flower-delivery-sainikpuri': 'Flower Delivery in Sainikpuri, Secunderabad',
+    '/local/cake-delivery-gachibowli': 'Cake Delivery in Gachibowli, Hyderabad',
+    '/local/cake-delivery-jubilee-hills': 'Cake Delivery in Jubilee Hills, Hyderabad',
+    '/local/cake-delivery-banjara-hills': 'Cake Delivery in Banjara Hills, Hyderabad',
+    '/local/cake-delivery-madhapur': 'Cake Delivery in Madhapur, Hyderabad',
+    '/local/cake-delivery-hitec-city': 'Cake Delivery in HITEC City, Hyderabad',
+    '/local/cake-delivery-abids': 'Cake Delivery in Abids, Hyderabad',
+    '/local/cake-delivery-narsingi': 'Cake Delivery in Narsingi, Hyderabad',
+    '/local/cake-delivery-attapur': 'Cake Delivery in Attapur, Hyderabad',
+    '/local/cake-delivery-mehdipatnam': 'Cake Delivery in Mehdipatnam, Hyderabad',
+    '/local/cake-delivery-kukatpally': 'Cake Delivery in Kukatpally, Hyderabad',
+    '/local/cake-delivery-kondapur': 'Cake Delivery in Kondapur, Hyderabad',
     '/valentine-special': 'Valentine\'s Special Gifts Experience',
     '/valentine-shop': 'Valentine\'s Day Shop',
     '/about': 'About Spring Blossoms Florist',
@@ -1853,8 +1889,8 @@ const renderCrawlerHtml = async (reqPath) => {
       },
       geo: {
         '@type': 'GeoCoordinates',
-        latitude: 17.3912,
-        longitude: 78.4326
+        latitude: 17.395077,
+        longitude: 78.433996
       },
       areaServed: {
         '@type': 'City',
@@ -1889,7 +1925,7 @@ const renderCrawlerHtml = async (reqPath) => {
         <section class="store-details p-6 bg-slate-50 rounded-2xl border border-slate-200">
           <h3 class="text-xl font-bold text-slate-900 mb-2">Visit Our Hyderabad Studio</h3>
           <p class="text-slate-700 mb-2">${STUDIO_ADDRESS.streetAddress}, ${STUDIO_ADDRESS.addressLocality}, ${STUDIO_ADDRESS.addressRegion} ${STUDIO_ADDRESS.postalCode}</p>
-          <p class="text-slate-700">Phone: <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a> | Open Mon–Sun 9:00 AM – 9:00 PM</p>
+          <p class="text-slate-700">Phone: <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a> | Open Mon–Sun 8:00 AM – 11:00 PM</p>
         </section>
       </div>
     `;
@@ -2516,7 +2552,7 @@ const renderCrawlerHtml = async (reqPath) => {
               <a href="/shop/live-plants">Buy Live Plants Online</a>
               <a href="/shop/succulents">Succulents &amp; Jade Plants</a>
               <a href="/shop/air-purifying">Air-Purifying Plants</a>
-              <a href="/shop/combos">Gift Combos &amp; Hampers</a>
+              <a href="/combos">Gift Combos &amp; Hampers</a>
               <a href="/flower-delivery-hyderabad">Hyderabad Delivery</a>
               <a href="/flower-delivery-secunderabad">Secunderabad Delivery</a>
             </nav>
@@ -2748,7 +2784,7 @@ const renderCrawlerHtml = async (reqPath) => {
             <li><a href="/shop" class="hover:text-rose-600">All Flowers</a></li>
             <li><a href="/bouquets" class="hover:text-rose-600">Flower Bouquets</a></li>
             <li><a href="/roses" class="hover:text-rose-600">Roses</a></li>
-            <li><a href="/tulips" class="hover:text-rose-600">Tulips</a></li>
+            <li><a href="/sunflowers" class="hover:text-rose-600">Sunflowers</a></li>
             <li><a href="/orchids" class="hover:text-rose-600">Orchids</a></li>
             <li><a href="/lavender-lisianthus" class="hover:text-rose-600">Lisianthus</a></li>
             <li><a href="/carnation" class="hover:text-rose-600">Carnations</a></li>
@@ -2916,19 +2952,37 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/faq',
   '/blog',
   '/flower-delivery-hyderabad',
+  '/cake-delivery-hyderabad',
   '/flower-delivery-secunderabad',
+  '/cake-delivery-secunderabad',
   '/flower-delivery-mehdipatnam',
   '/flower-delivery-banjara-hills',
   '/flower-delivery-jubilee-hills',
   '/flower-delivery-gachibowli',
   '/flower-delivery-hitech-city',
   '/flower-delivery-madhapur',
+  '/flower-delivery-abids',
+  '/flower-delivery-narsingi',
+  '/flower-delivery-attapur',
+  '/flower-delivery-budvel',
   '/flower-delivery-tolichowki',
   '/flower-delivery-malakpet',
   '/flower-delivery-kukatpally',
   '/flower-delivery-kondapur',
   '/flower-delivery-begumpet',
   '/flower-delivery-somajiguda',
+  '/flower-delivery-sainikpuri',
+  '/local/cake-delivery-gachibowli',
+  '/local/cake-delivery-jubilee-hills',
+  '/local/cake-delivery-banjara-hills',
+  '/local/cake-delivery-madhapur',
+  '/local/cake-delivery-hitec-city',
+  '/local/cake-delivery-abids',
+  '/local/cake-delivery-narsingi',
+  '/local/cake-delivery-attapur',
+  '/local/cake-delivery-mehdipatnam',
+  '/local/cake-delivery-kukatpally',
+  '/local/cake-delivery-kondapur',
   '/valentine-special',
   '/valentine-shop',
   '/occasions',
@@ -2941,8 +2995,6 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/sitemap/blog',
   '/cakes',
   '/combos',
-  '/shop/cakes',
-  '/shop/combos',
   '/plants',
   '/shop/indoor-plants',
   '/shop/outdoor-plants',
@@ -2974,6 +3026,11 @@ const STATIC_PUBLIC_PATHS = new Set([
 ]);
 
 const EXPLICIT_PERMANENT_REDIRECTS = {
+  '/shop/cakes': '/cakes',
+  '/shop/combos': '/combos',
+  '/flower-delivery-hitec-city': '/flower-delivery-hitech-city',
+  '/local/flower-delivery-hitec-city': '/flower-delivery-hitech-city',
+  '/local/cake-delivery-hitech-city': '/local/cake-delivery-hitec-city',
   '/cake-flower-combos': '/combos',
   '/cakes/cake-flower-combos': '/combos',
   '/cakes/celebration-cakes': '/celebration-cakes',
@@ -3108,6 +3165,16 @@ const resolvePublicRouteStatus = async (rawPath) => {
 
   if (EXPLICIT_PERMANENT_REDIRECTS[lowerPath]) {
     return cacheAndReturn({ status: 301, redirectTo: EXPLICIT_PERMANENT_REDIRECTS[lowerPath] });
+  }
+
+  // Redirect /local/flower-delivery-<slug> to canonical /flower-delivery-<slug>
+  const localFlowerMatch = lowerPath.match(/^\/local\/flower-delivery-([a-z0-9-]+)$/);
+  if (localFlowerMatch) {
+    const slug = localFlowerMatch[1];
+    const target = slug === 'hitec-city' ? '/flower-delivery-hitech-city' : `/flower-delivery-${slug}`;
+    if (STATIC_PUBLIC_PATHS.has(target)) {
+      return cacheAndReturn({ status: 301, redirectTo: target });
+    }
   }
 
   // Legacy /category/:slug URLs permanently redirect to canonical /:slug

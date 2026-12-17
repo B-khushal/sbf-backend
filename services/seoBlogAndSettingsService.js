@@ -11,18 +11,18 @@ const KEYWORD_MAPPINGS_SETTING_KEY = 'seo_keyword_mappings';
 const BACKLINKS_SETTING_KEY = 'seo_backlinks';
 
 const DEFAULT_GLOBAL_SEO_SETTINGS = {
-  siteTitle: 'Spring Blossoms Florist | Buy Flowers & Gifts Online in India',
+  siteTitle: 'Flowers & Cakes Delivery in Hyderabad | Spring Blossoms Florist',
   defaultMetaDescription:
-    'Order fresh flower bouquets, premium Dutch roses, exotic orchids, artisanal cakes, and luxury gift combos online from Spring Blossoms Florist. Same-day & midnight delivery in Hyderabad & Secunderabad.',
+    'Order fresh flower bouquets, Dutch roses, exotic orchids, celebration cakes, and curated flower-and-cake combos online from Spring Blossoms Florist. Same-day & midnight delivery in Hyderabad & Secunderabad.',
   canonicalDomain: 'https://sbflorist.in',
   brandName: 'Spring Blossoms Florist',
   shortBrandName: 'SBFlorist',
   tagline: 'A Reason to Express',
-  primaryMarket: 'India',
+  primaryMarket: 'Hyderabad & Secunderabad',
   primaryCity: 'Hyderabad & Secunderabad',
   currency: 'INR',
   phone: '+919949683222',
-  email: '2006sbf@gmail.com',
+  email: 'contact@sbflorist.in',
   streetAddress: 'Pillar Number 32, Najam Centre, A/B, Door No. 12-2, 786, Rethi Bowli Road, Mehdipatnam',
   addressLocality: 'Hyderabad',
   addressRegion: 'Telangana',
@@ -55,7 +55,10 @@ const BLOG_CLOUDINARY_IMAGES = {
   'blog-hyderabad-secunderabad-delivery-guide': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058452/sbf-blogs/blog-hyderabad-secunderabad-delivery-guide.jpg',
   'blog-famous-indian-flowers-ketaki-kanakambaram-brahma-kamal': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058453/sbf-blogs/blog-famous-indian-flowers-ketaki-kanakambaram-brahma-kamal.jpg',
   'blog-dahlia-chrysanthemum-gerbera-ranunculus-india': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058454/sbf-blogs/blog-dahlia-chrysanthemum-gerbera-ranunculus-india.jpg',
-  'blog-flower-meanings-symbolism-gifting': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058456/sbf-blogs/blog-flower-meanings-symbolism-gifting.jpg'
+  'blog-flower-meanings-symbolism-gifting': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058456/sbf-blogs/blog-flower-meanings-symbolism-gifting.jpg',
+  'blog-best-birthday-flowers-hyderabad': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058445/sbf-blogs/blog-birthday-anniversary-gifting-guide.jpg',
+  'blog-best-anniversary-flowers-hyderabad': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058428/sbf-blogs/blog-rose-colors-guide.jpg',
+  'blog-hyderabad-service-areas-guide': 'https://res.cloudinary.com/djtrhfqan/image/upload/v1796058452/sbf-blogs/blog-hyderabad-secunderabad-delivery-guide.jpg'
 };
 
 const DEFAULT_BLOG_COVER_IMAGE = BLOG_CLOUDINARY_IMAGES['blog-rose-colors-guide'];
@@ -172,9 +175,9 @@ const INITIAL_BLOG_POSTS = [
     excerpt:
       'Sleek, architectural, and effortlessly sophisticated—tulips are among the most sought-after luxury flowers in India. Learn what each tulip color means and how to care for them.',
     relatedCategories: [
-      { name: 'Tulip Arrangements', url: '/tulips' },
       { name: 'Fresh Flower Bouquets', url: '/bouquets' },
-      { name: 'Vase Arrangements', url: '/vase' }
+      { name: 'Vase Arrangements', url: '/vase' },
+      { name: 'Flower Delivery in Hyderabad', url: '/flower-delivery-hyderabad' }
     ],
     relatedProductQuery: 'tulip',
     sections: [
@@ -842,6 +845,186 @@ const INITIAL_BLOG_POSTS = [
       {
         question: 'Can I include a personalized message card with my flower order?',
         answer: 'Yes, every order from Spring Blossoms Florist includes a complimentary printed message card where you can share your personal note.'
+      }
+    ]
+  },
+  {
+    id: 'blog-best-birthday-flowers-hyderabad',
+    title: 'Best Flowers to Gift on Birthdays in Hyderabad: Roses, Sunflowers, Lilies & Cake Combos',
+    slug: 'best-flowers-to-gift-on-birthdays-in-hyderabad',
+    category: 'Gifting Guides',
+    author: 'Spring Blossoms Master Florists',
+    publishedAt: '2026-12-17T09:00:00.000Z',
+    updatedAt: '2026-12-17T09:00:00.000Z',
+    readTime: '6 min read',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-best-birthday-flowers-hyderabad'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-best-birthday-flowers-hyderabad'],
+    imageAlt: 'Fresh birthday flower bouquets and birthday cake combos delivered across Hyderabad by Spring Blossoms Florist',
+    isPublished: true,
+    isFeatured: true,
+    focusKeyword: 'Best Flowers to Gift on Birthdays in Hyderabad',
+    secondaryKeywords: [
+      'Birthday Flowers Hyderabad',
+      'Birthday Cake Delivery Hyderabad',
+      'Birthday Flower and Cake Combos Hyderabad',
+      'Same Day Birthday Flowers Gachibowli',
+      'Midnight Birthday Delivery Hyderabad'
+    ],
+    seoTitle: 'Best Flowers to Gift on Birthdays in Hyderabad | SBFlorist Guide',
+    metaDescription: 'Discover the best birthday flower bouquets, roses, sunflowers, lilies & birthday cake combos in Hyderabad with same-day and midnight delivery from Spring Blossoms Florist.',
+    canonicalUrl: 'https://sbflorist.in/blog/best-flowers-to-gift-on-birthdays-in-hyderabad',
+    noindex: false,
+    excerpt: 'Planning a birthday surprise in Gachibowli, Jubilee Hills, Madhapur, or Kukatpally? Match the right birthday blooms and cake pairings for friends, parents, colleagues, and partners.',
+    relatedCategories: [
+      { name: 'Birthday Flowers Hyderabad', url: '/birthday' },
+      { name: 'Birthday Flower & Cake Combos', url: '/birthday-combos' },
+      { name: 'Birthday Cakes Hyderabad', url: '/birthday-cakes' },
+      { name: 'Flower Delivery in Hyderabad', url: '/flower-delivery-hyderabad' },
+      { name: 'Cake Delivery in Hyderabad', url: '/cake-delivery-hyderabad' }
+    ],
+    relatedProductQuery: 'birthday',
+    sections: [
+      {
+        heading: 'How to Choose the Right Birthday Flowers for Hyderabad Weather',
+        body: 'Hyderabad enjoys bright sunshine most of the year, which means picking fresh, hydration-conditioned blooms makes all the difference in how long your birthday gift lasts. At our Mehdipatnam studio (established July 2006), our florists recommend sturdy Dutch roses, long-lasting Dendrobium orchids, fragrant Oriental lilies, ruffled carnations, and bright golden sunflowers—all hand-tied immediately before local dispatch.'
+      },
+      {
+        heading: 'Best Birthday Blooms by Relationship',
+        body: '• For Your Partner or Spouse: 20 or 50 crimson or blush pink Dutch roses paired with a Chocolate or Red Velvet cake.\n• For Best Friends & Colleagues: Cheerful 10-stem golden sunflowers, bright yellow roses, or a Ferrero Rocher chocolate bouquet delivered to offices in HITEC City, Madhapur, or Gachibowli.\n• For Parents & Elders: Ready-to-display woven flower baskets filled with pink carnations, Oriental lilies, and roses—or a tabletop live jade or peace lily plant.\n• For Milestone Birthdays (18th, 25th, 30th, 50th): Pair a signature floral bouquet with a freshly prepared Black Forest, Butterscotch, Pineapple, or Strawberry cake in one synchronized delivery.'
+      },
+      {
+        heading: 'Same-Day & Midnight Birthday Delivery Across Hyderabad & Secunderabad',
+        body: 'Orders placed before 6:00 PM IST qualify for same-day standard delivery (9:00 AM – 9:00 PM IST) across verified Hyderabad and Secunderabad PIN codes—including Banjara Hills (500034), Jubilee Hills (500033), Gachibowli (500046), Madhapur (500081), Abids (500001), Narsingi (500089), Attapur (500048), Kukatpally (500072), and Sainikpuri (500094). Planning a 12 AM surprise? Book our Midnight Express slot (11:00 PM – 11:59 PM IST, ₹300) and include a complimentary printed birthday card at checkout.'
+      }
+    ],
+    faqs: [
+      {
+        question: 'What is the cutoff time for same-day birthday flower and cake delivery in Hyderabad?',
+        answer: 'Place your order before 6:00 PM IST for same-day standard delivery (9:00 AM – 9:00 PM IST) across serviceable Hyderabad and Secunderabad PIN codes.'
+      },
+      {
+        question: 'Are birthday flowers and cakes delivered together in Hyderabad?',
+        answer: 'Yes. When you order a Flower & Cake Combo or add a bouquet and cake to the same cart, our local delivery riders hand-deliver both items together in one punctual drop.'
+      }
+    ]
+  },
+  {
+    id: 'blog-best-anniversary-flowers-in-hyderabad',
+    title: 'Best Anniversary Flowers in Hyderabad: Milestone Bouquets, Stem Counts & Cake Pairings',
+    slug: 'best-anniversary-flowers-in-hyderabad',
+    category: 'Gifting Guides',
+    author: 'Spring Blossoms Master Florists',
+    publishedAt: '2026-12-17T09:30:00.000Z',
+    updatedAt: '2026-12-17T09:30:00.000Z',
+    readTime: '6 min read',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-best-anniversary-flowers-hyderabad'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-best-anniversary-flowers-hyderabad'],
+    imageAlt: 'Romantic anniversary red rose bouquets and Red Velvet cakes delivered in Hyderabad by Spring Blossoms Florist',
+    isPublished: true,
+    isFeatured: true,
+    focusKeyword: 'Best Anniversary Flowers in Hyderabad',
+    secondaryKeywords: [
+      'Anniversary Flowers Hyderabad',
+      'Anniversary Cake Delivery Hyderabad',
+      'Romantic Rose Bouquets Jubilee Hills',
+      'Anniversary Flower and Cake Combos Hyderabad',
+      'Midnight Anniversary Delivery Banjara Hills'
+    ],
+    seoTitle: 'Best Anniversary Flowers in Hyderabad | Roses, Lilies & Cakes | SBFlorist',
+    metaDescription: 'Explore the best anniversary flower bouquets, long-stem Dutch roses, fragrant lilies & Red Velvet cake combos for wedding anniversaries in Hyderabad & Secunderabad.',
+    canonicalUrl: 'https://sbflorist.in/blog/best-anniversary-flowers-in-hyderabad',
+    noindex: false,
+    excerpt: 'From 1st anniversary crimson roses to 25th silver-jubilee lily and orchid arrangements, discover romantic flowers and midnight cake combos delivered across Hyderabad.',
+    relatedCategories: [
+      { name: 'Anniversary Flowers & Gifts', url: '/occasions/anniversary' },
+      { name: 'Anniversary Flower & Cake Combos', url: '/anniversary-combos' },
+      { name: 'Premium Dutch Roses', url: '/premium-roses' },
+      { name: 'Flower Delivery in Jubilee Hills', url: '/flower-delivery-jubilee-hills' },
+      { name: 'Flower Delivery in Banjara Hills', url: '/flower-delivery-banjara-hills' }
+    ],
+    relatedProductQuery: 'anniversary',
+    sections: [
+      {
+        heading: 'Matching Anniversary Milestones With Traditional & Modern Blooms',
+        body: '• 1st Wedding Anniversary: Ruffled carnations or a classic 12-to-20 red Dutch rose hand-tie celebrating fresh devotion.\n• 5th & 10th Anniversaries: Lush blush-pink and crimson mixed rose bouquets accented with baby’s breath (gypsophila) or fragrant Oriental lilies.\n• 15th & 20th Anniversaries: Long-stemmed luxury roses or royal purple Dendrobium orchid arrangements in glass vases.\n• 25th Silver & 50th Golden Jubilees: Grand woven floral baskets combining white lilies, pastel hydrangeas, lavender lisianthus, and roses that serve as a centerpiece for family dinners.'
+      },
+      {
+        heading: 'Pairing Anniversary Bouquets With Celebration Cakes',
+        body: 'Turn an evening at home in Banjara Hills, Jubilee Hills, Kondapur, or Narsingi into a complete celebration by pairing flowers with freshly prepared cakes. Our Ruby Radiance 20 Red Rose Bouquet with Chocolate or Butterscotch Cake, Scarlet & Blush Rose Romance with Chocolate Cake, and velvety Red Velvet cakes are perennial anniversary favorites across Hyderabad.'
+      },
+      {
+        heading: 'Scheduling Timely Evening or Midnight Anniversary Surprises',
+        body: 'Choose Evening (5:00 PM – 8:00 PM) for dinner setups or Midnight Express (11:00 PM – 11:59 PM, ₹300) to ring in your anniversary right at midnight. First-time customers and all orders ₹999+ enjoy free standard delivery across serviceable Hyderabad and Secunderabad PIN codes.'
+      }
+    ],
+    faqs: [
+      {
+        question: 'Which flowers are most popular for wedding anniversaries in Hyderabad?',
+        answer: 'Long-stemmed red and blush Dutch roses, fragrant Oriental lilies, purple orchids, and pastel lisianthus arrangements are our top anniversary picks across Hyderabad and Secunderabad.'
+      },
+      {
+        question: 'Can you deliver anniversary flowers and cakes to hotels or restaurants in Banjara Hills and Jubilee Hills?',
+        answer: 'Yes. Provide the hotel or venue name, guest name, and recipient contact number during checkout so our delivery partner can hand off smoothly to the concierge or reception.'
+      }
+    ]
+  },
+  {
+    id: 'blog-hyderabad-service-areas-guide',
+    title: 'Flower & Cake Delivery Across Hyderabad: Service Areas, Verified PIN Codes & Delivery Guide',
+    slug: 'flower-delivery-across-hyderabad-service-areas',
+    category: 'Local Guides',
+    author: 'Spring Blossoms Operations Team',
+    publishedAt: '2026-12-17T10:00:00.000Z',
+    updatedAt: '2026-12-17T10:00:00.000Z',
+    readTime: '7 min read',
+    coverImage: BLOG_CLOUDINARY_IMAGES['blog-hyderabad-service-areas-guide'],
+    featuredImage: BLOG_CLOUDINARY_IMAGES['blog-hyderabad-service-areas-guide'],
+    imageAlt: 'Spring Blossoms Florist Hyderabad and Secunderabad flower and cake delivery service areas guide',
+    isPublished: true,
+    isFeatured: true,
+    focusKeyword: 'Flower Delivery Across Hyderabad Service Areas',
+    secondaryKeywords: [
+      'Hyderabad Flower Delivery PIN Codes',
+      'Cake Delivery Areas in Hyderabad',
+      'Secunderabad Flower Delivery Areas',
+      'Online Florist Near Me Hyderabad',
+      'Same Day Delivery Hyderabad Cutoff'
+    ],
+    seoTitle: 'Flower & Cake Delivery Across Hyderabad: Service Areas & PIN Codes | SBFlorist',
+    metaDescription: 'Complete guide to Spring Blossoms Florist serviceable Hyderabad & Secunderabad localities, verified PIN codes, same-day 6 PM cutoff, free delivery rules & midnight slots.',
+    canonicalUrl: 'https://sbflorist.in/blog/flower-delivery-across-hyderabad-service-areas',
+    noindex: false,
+    excerpt: 'Explore verified flower and cake delivery coverage from our Mehdipatnam studio across Banjara Hills, Jubilee Hills, Gachibowli, HITEC City, Madhapur, Abids, Narsingi, Attapur, Budvel, and Secunderabad.',
+    relatedCategories: [
+      { name: 'Flower Delivery in Hyderabad', url: '/flower-delivery-hyderabad' },
+      { name: 'Cake Delivery in Hyderabad', url: '/cake-delivery-hyderabad' },
+      { name: 'Flower Delivery in Secunderabad', url: '/flower-delivery-secunderabad' },
+      { name: 'Cake Delivery in Secunderabad', url: '/cake-delivery-secunderabad' },
+      { name: 'Shipping & Delivery Policy', url: '/shipping' }
+    ],
+    relatedProductQuery: 'bouquet',
+    sections: [
+      {
+        heading: 'Direct Local Dispatch From Our Mehdipatnam Studio (Est. July 2006)',
+        body: 'Spring Blossoms Florist operates out of our physical floral design studio at Pillar Number 32, Najam Centre, A/B, Door No. 12-2, 786, Rethi Bowli Road, Mehdipatnam, Hyderabad, Telangana 500006. Open daily from 8:00 AM to 11:00 PM IST, our team prepares every bouquet fresh to order and dispatches via local hand-delivery riders rather than third-party dry parcel couriers.'
+      },
+      {
+        heading: 'Key Verified Hyderabad & Secunderabad Service Corridors',
+        body: '• Central & Heritage Hyderabad: Mehdipatnam (500006, 500028, 500057), Abids & GPO (500001), Banjara Hills (500034), Somajiguda & Raj Bhavan Road (500082, 500041), Begumpet (500016, 500003), and Malakpet (500036, 500047).\n• West Hyderabad & IT Corridors: Jubilee Hills & Film Nagar (500033, 500096), Gachibowli (500046), HITEC City & Madhapur (500081), Kondapur & Kothaguda (500084), Narsingi & Manikonda (500089), and Tolichowki (500008).\n• South-West & North Hyderabad: Attapur & Hyderguda (500048), Budvel & Rajendranagar (500030), Kukatpally & KPHB JNTU (500072, 500085), Miyapur (500049), and Nizampet (500090).\n• Secunderabad Twin City: Sainikpuri & Saket (500094, 500103), Secunderabad HO (500003), Bowenpally (500011, 500042), Bolaram (500010), Neredmet (500056), Sitaphalmandi (500061), and ECIL / AS Rao Nagar (500062).'
+      },
+      {
+        heading: 'How to Verify Your PIN Code, Choose a Slot & Save on Delivery',
+        body: 'Use the interactive PIN code checker on any Hyderabad or Secunderabad delivery hub page (or directly during checkout) to confirm instant serviceability. Standard daytime delivery (9:00 AM – 9:00 PM IST) is free on your first order and on all orders ₹999+ (₹150 below ₹999) when placed before 6:00 PM IST. Midnight Express delivery (11:00 PM – 11:59 PM IST) is ₹300. For custom orders or special delivery inquiries near outer ORR neighborhoods, call or WhatsApp our studio directly at +91 99496 83222.'
+      }
+    ],
+    faqs: [
+      {
+        question: 'How do I check if my Hyderabad or Secunderabad PIN code is serviceable?',
+        answer: 'Enter your 6-digit PIN code in the serviceability checker on our Hyderabad or Secunderabad delivery pages or during checkout. Over 90 Twin Cities PIN codes are verified for same-day and midnight delivery.'
+      },
+      {
+        question: 'Are delivery charges really free on orders ₹999 and above?',
+        answer: 'Yes. Standard delivery is free on every customer’s first order and on all orders ₹999+. Orders below ₹999 carry ₹150 standard delivery, and midnight delivery (11:00 PM – 11:59 PM) is ₹300.'
       }
     ]
   }
