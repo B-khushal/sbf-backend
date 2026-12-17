@@ -237,11 +237,11 @@ const runOneTimeProductRecovery = async () => {
   return { restored: !existing, productId: RECOVERED_PRODUCT_DATA.id };
 };
 
-const TEST_ORDER_CLEANUP_KEY = 'cleanup_test_orders_261100318_261000225_v1';
-const TEST_ORDER_NUMBERS_TO_DELETE = ['261100318', '261000225'];
+const TEST_ORDER_CLEANUP_KEY = 'cleanup_test_orders_261100318_261000225_261200111_v2';
+const TEST_ORDER_NUMBERS_TO_DELETE = ['261100318', '261000225', '261200111'];
 
 /**
- * One-time idempotent cleanup for test orders 261100318 & 261000225.
+ * One-time idempotent cleanup for test orders 261100318, 261000225 & 261200111.
  * Cascades OrderItem, OrderTimeline, Payment, DeliveryAssignment, VendorAssignment
  * and also removes any linked test reviews if present.
  */
