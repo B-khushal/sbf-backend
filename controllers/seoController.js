@@ -14,6 +14,13 @@ const {
 } = require('../services/productSeoGenerator');
 const { invalidateSitemapCache } = require('../services/seoService');
 const {
+  getAllStaticPages,
+  getStoredStaticPageByPath,
+  createStaticPage,
+  updateStaticPage,
+  deleteStaticPage
+} = require('../services/seoStaticPagesService');
+const {
   getGlobalSeoSettings,
   updateGlobalSeoSettings,
   getAllBlogPosts,
@@ -1255,6 +1262,151 @@ const getAdminSeoPerformance = async (req, res) => {
   }
 };
 
+// @desc    Get Public Static Page SEO Overrides & Published Custom Pages (for React Helmet & Router)
+// @route   GET /api/seo/static-pages
+// @access  Public
+const getPublicStaticPages = async (req, res) => {
+  try {
+    const pages = await getAllStaticPages({ includeUnpublished: false });
+    res.setHeader('Cache-Control', 'public, max-age=120');
+    res.json({ success: true, pages });
+  } catch (error) {
+    console.error('Error fetching public static pages:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Get Public Static Page by URL Path
+// @route   GET /api/seo/static-pages/by-path?path=/...
+// @access  Public
+const getPublicStaticPageByPath = async (req, res) => {
+  try {
+    const rawPath = req.query.path || '/';
+    const page = await getStoredStaticPageByPath(rawPath);
+    if (!page || page.isPublished === false) {
+      return res.status(404).json({ success: false, message: 'No custom SEO page found for path' });
+    }
+    res.setHeader('Cache-Control', 'public, max-age=120');
+    res.json({ success: true, page });
+  } catch (error) {
+    console.error('Error fetching public static page by path:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Admin List All Built-in + Custom Static & Location Pages
+// @route   GET /api/seo/admin/static-pages
+// @access  Private/Admin or SEO Service
+const getAdminStaticPages = async (req, res) => {
+  try {
+    const pages = await getAllStaticPages({ includeUnpublished: true });
+    res.json({ success: true, pages, total: pages.length });
+  } catch (error) {
+    console.error('Error fetching admin static pages:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Admin Create New Custom Static/Location Page (or Save Built-in Override)
+// @route   POST /api/seo/admin/static-pages
+// @access  Private/Admin or SEO Service
+const createAdminStaticPage = async (req, res) => {
+  try {
+    const page = await createStaticPage(req.body || {});
+    invalidateSitemapCache();
+    res.status(201).json({
+      success: true,
+      message: 'Static page created successfully',
+      page
+    });
+  } catch (error) {
+    console.error('Error creating static page:', error);
+    const status = /already exists|required|conflicts|valid JSON|must contain/i.test(error.message) ? 400 : 500;
+    res.status(status).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Admin Update Existing Static/Location Page SEO & Content
+// @route   PUT /api/seo/admin/static-pages/:id
+// @access  Private/Admin or SEO Service
+const updateAdminStaticPage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const page = await updateStaticPage(id, req.body || {});
+    invalidateSitemapCache();
+    res.json({
+      success: true,
+      message: 'Static page updated successfully',
+      page
+    });
+  } catch (error) {
+    console.error('Error updating static page:', error);
+    const status = /not found/i.test(error.message)
+      ? 404
+      : /already in use|valid JSON|must contain|conflicts/i.test(error.message)
+        ? 400
+        : 500;
+    res.status(status).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Admin Delete Custom Static Page (or Reset Built-in Page Override to Default)
+// @route   DELETE /api/seo/admin/static-pages/:id
+// @access  Private/Admin or SEO Service
+const deleteAdminStaticPage = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const result = await deleteStaticPage(id);
+    invalidateSitemapCache();
+    res.json({
+      success: true,
+      ...result
+    });
+  } catch (error) {
+    console.error('Error deleting static page:', error);
+    const status = /not found/i.test(error.message) ? 404 : 500;
+    res.status(status).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Service Health & Capability Status for Autonomous SEO Engine
+// @route   GET /api/seo/site-status
+// @access  Private/Admin or SEO Service
+const getSeoSiteStatus = async (req, res) => {
+  try {
+    const [productsCount, categoriesCount, staticPages] = await Promise.all([
+      prisma.product.count({ where: { approvalStatus: 'approved' } }),
+      prisma.category.count({ where: { isActive: true } }),
+      getAllStaticPages({ includeUnpublished: true })
+    ]);
+    res.json({
+      success: true,
+      site: 'https://sbflorist.in',
+      status: 'connected',
+      capabilities: {
+        products: true,
+        categories: true,
+        staticPages: true,
+        blogs: true,
+        globalSettings: true,
+        sitemapInvalidation: true,
+        crawlerPrerender: true
+      },
+      counts: {
+        products: productsCount,
+        categories: categoriesCount,
+        staticPages: staticPages.length,
+        customStaticPages: staticPages.filter((p) => !p.isBuiltin).length,
+        overriddenBuiltinPages: staticPages.filter((p) => p.isBuiltin && p.hasCustomOverride).length
+      },
+      timestamp: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Error fetching SEO site status:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getSeoOverviewStats,
   getProductsSeoList,
@@ -1285,6 +1437,13 @@ module.exports = {
   getAdminBacklinks,
   saveAdminBacklink,
   removeAdminBacklink,
-  getAdminSeoPerformance
+  getAdminSeoPerformance,
+  getPublicStaticPages,
+  getPublicStaticPageByPath,
+  getAdminStaticPages,
+  createAdminStaticPage,
+  updateAdminStaticPage,
+  deleteAdminStaticPage,
+  getSeoSiteStatus
 };
 

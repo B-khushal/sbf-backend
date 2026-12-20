@@ -17,7 +17,7 @@ const {
   getSitemapData,
   resolvePublicRouteStatus
 } = require('../services/seoService');
-const { protect, admin } = require('../middleware/authMiddleware');
+const { protectSeoAdminOrService } = require('../middleware/seoServiceAuth');
 const {
   getSeoOverviewStats,
   getProductsSeoList,
@@ -48,7 +48,14 @@ const {
   getAdminBacklinks,
   saveAdminBacklink,
   removeAdminBacklink,
-  getAdminSeoPerformance
+  getAdminSeoPerformance,
+  getPublicStaticPages,
+  getPublicStaticPageByPath,
+  getAdminStaticPages,
+  createAdminStaticPage,
+  updateAdminStaticPage,
+  deleteAdminStaticPage,
+  getSeoSiteStatus
 } = require('../controllers/seoController');
 
 // Helper to send XML responses
@@ -324,48 +331,55 @@ router.get('/render', async (req, res) => {
 // @access  Public
 router.get('/valentine-calendar', getValentineCalendarData);
 
-// @desc    Public Global SEO Settings & Blog Endpoints
-// @route   GET /api/seo/global-settings, /api/seo/blogs, /api/seo/blogs/:slug
+// @desc    Public Global SEO Settings, Static Page Overrides & Blog Endpoints
+// @route   GET /api/seo/global-settings, /api/seo/static-pages, /api/seo/blogs, /api/seo/blogs/:slug
 // @access  Public
 router.get('/global-settings', getPublicGlobalSeoSettings);
+router.get('/static-pages', getPublicStaticPages);
+router.get('/static-pages/by-path', getPublicStaticPageByPath);
 router.get('/blogs', getPublicBlogs);
 router.get('/blogs/:slug', getPublicBlogBySlug);
 
-// ── Admin SEO Management Endpoints ─────────────────────────────────
-router.get('/admin/stats', protect, admin, getSeoOverviewStats);
-router.get('/admin/health', protect, admin, getAdminSeoHealthAudit);
-router.get('/admin/global-settings', protect, admin, getPublicGlobalSeoSettings);
-router.put('/admin/global-settings', protect, admin, updateAdminGlobalSeoSettings);
-router.get('/admin/products', protect, admin, getProductsSeoList);
-router.put('/admin/products/:id', protect, admin, updateProductSeo);
-router.post('/admin/products/generate/:id', protect, admin, generateProductSeoSingle);
-router.post('/admin/products/bulk-generate', protect, admin, bulkGenerateSeo);
-router.get('/admin/categories', protect, admin, getCategoriesSeoList);
-router.put('/admin/categories/:id', protect, admin, updateCategorySeo);
-router.post('/admin/categories/bulk-generate', protect, admin, bulkGenerateCategoriesSeo);
-router.get('/admin/blogs', protect, admin, getAdminBlogs);
-router.post('/admin/blogs', protect, admin, createAdminBlog);
-router.put('/admin/blogs/:id', protect, admin, updateAdminBlog);
-router.delete('/admin/blogs/:id', protect, admin, deleteAdminBlog);
-router.get('/admin/export-csv', protect, admin, exportSeoCsv);
-router.post('/admin/import-csv', protect, admin, importSeoCsv);
+// ── Admin & Autonomous SEO Engine Management Endpoints ─────────────
+router.get('/site-status', protectSeoAdminOrService, getSeoSiteStatus);
+router.get('/admin/stats', protectSeoAdminOrService, getSeoOverviewStats);
+router.get('/admin/health', protectSeoAdminOrService, getAdminSeoHealthAudit);
+router.get('/admin/global-settings', protectSeoAdminOrService, getPublicGlobalSeoSettings);
+router.put('/admin/global-settings', protectSeoAdminOrService, updateAdminGlobalSeoSettings);
+router.get('/admin/products', protectSeoAdminOrService, getProductsSeoList);
+router.put('/admin/products/:id', protectSeoAdminOrService, updateProductSeo);
+router.post('/admin/products/generate/:id', protectSeoAdminOrService, generateProductSeoSingle);
+router.post('/admin/products/bulk-generate', protectSeoAdminOrService, bulkGenerateSeo);
+router.get('/admin/categories', protectSeoAdminOrService, getCategoriesSeoList);
+router.put('/admin/categories/:id', protectSeoAdminOrService, updateCategorySeo);
+router.post('/admin/categories/bulk-generate', protectSeoAdminOrService, bulkGenerateCategoriesSeo);
+router.get('/admin/static-pages', protectSeoAdminOrService, getAdminStaticPages);
+router.post('/admin/static-pages', protectSeoAdminOrService, createAdminStaticPage);
+router.put('/admin/static-pages/:id', protectSeoAdminOrService, updateAdminStaticPage);
+router.delete('/admin/static-pages/:id', protectSeoAdminOrService, deleteAdminStaticPage);
+router.get('/admin/blogs', protectSeoAdminOrService, getAdminBlogs);
+router.post('/admin/blogs', protectSeoAdminOrService, createAdminBlog);
+router.put('/admin/blogs/:id', protectSeoAdminOrService, updateAdminBlog);
+router.delete('/admin/blogs/:id', protectSeoAdminOrService, deleteAdminBlog);
+router.get('/admin/export-csv', protectSeoAdminOrService, exportSeoCsv);
+router.post('/admin/import-csv', protectSeoAdminOrService, importSeoCsv);
 
 // Keyword Mapping CRM Routes
-router.get('/admin/keyword-mappings', protect, admin, getAdminKeywordMappings);
-router.post('/admin/keyword-mappings/sync', protect, admin, syncAdminKeywordMappings);
-router.get('/admin/keyword-mappings/export', protect, admin, exportAdminKeywordMappingsCsv);
-router.post('/admin/keyword-mappings/import', protect, admin, importAdminKeywordMappingsCsv);
-router.post('/admin/keyword-mappings', protect, admin, saveAdminKeywordMapping);
-router.put('/admin/keyword-mappings/:id', protect, admin, saveAdminKeywordMapping);
-router.delete('/admin/keyword-mappings/:id', protect, admin, removeAdminKeywordMapping);
+router.get('/admin/keyword-mappings', protectSeoAdminOrService, getAdminKeywordMappings);
+router.post('/admin/keyword-mappings/sync', protectSeoAdminOrService, syncAdminKeywordMappings);
+router.get('/admin/keyword-mappings/export', protectSeoAdminOrService, exportAdminKeywordMappingsCsv);
+router.post('/admin/keyword-mappings/import', protectSeoAdminOrService, importAdminKeywordMappingsCsv);
+router.post('/admin/keyword-mappings', protectSeoAdminOrService, saveAdminKeywordMapping);
+router.put('/admin/keyword-mappings/:id', protectSeoAdminOrService, saveAdminKeywordMapping);
+router.delete('/admin/keyword-mappings/:id', protectSeoAdminOrService, removeAdminKeywordMapping);
 
 // Backlink & Authority Tracker Routes
-router.get('/admin/backlinks', protect, admin, getAdminBacklinks);
-router.post('/admin/backlinks', protect, admin, saveAdminBacklink);
-router.put('/admin/backlinks/:id', protect, admin, saveAdminBacklink);
-router.delete('/admin/backlinks/:id', protect, admin, removeAdminBacklink);
+router.get('/admin/backlinks', protectSeoAdminOrService, getAdminBacklinks);
+router.post('/admin/backlinks', protectSeoAdminOrService, saveAdminBacklink);
+router.put('/admin/backlinks/:id', protectSeoAdminOrService, saveAdminBacklink);
+router.delete('/admin/backlinks/:id', protectSeoAdminOrService, removeAdminBacklink);
 
 // SEO & Conversion Performance Dashboard Route
-router.get('/admin/performance', protect, admin, getAdminSeoPerformance);
+router.get('/admin/performance', protectSeoAdminOrService, getAdminSeoPerformance);
 
 module.exports = router;

@@ -5,6 +5,11 @@ const path = require('path');
 const fs = require('fs');
 const mongoose = require('mongoose');
 const { generateProductSeo, detectProductIntent, getValentineWeekCalendar } = require('./productSeoGenerator');
+const {
+  getAllStaticPages,
+  getStoredStaticPageByPath,
+  invalidateStaticPagesCache
+} = require('./seoStaticPagesService');
 
 const SITE_URL = 'https://sbflorist.in';
 const BRAND_NAME = 'Spring Blossoms Florist';
@@ -80,6 +85,7 @@ const invalidateSitemapCache = () => {
   if (typeof routeCheckCache !== 'undefined' && routeCheckCache) {
     routeCheckCache.clear();
   }
+  invalidateStaticPagesCache();
 };
 
 // Format date into standard W3C date (YYYY-MM-DD)
@@ -340,10 +346,27 @@ const generatePagesSitemapXml = async (forceRefresh = false) => {
     return sitemapCache.pages.xml;
   }
 
+  let dynamicStaticPages = [];
+  try {
+    dynamicStaticPages = await getAllStaticPages({ includeUnpublished: false });
+  } catch (err) {
+    console.warn('Error loading dynamic static pages for sitemap:', err.message);
+  }
+
+  const builtinLastmod = new Map(STATIC_PAGE_DEFS.map((p) => [p.path, p.lastmod]));
+  const pagesToEmit = dynamicStaticPages.length > 0
+    ? dynamicStaticPages
+        .filter((p) => p.isPublished !== false && p.includeInSitemap !== false && !p.noindex)
+        .map((p) => ({
+          path: p.path,
+          lastmod: formatW3cDate(p.updatedAt) || builtinLastmod.get(p.path) || formatW3cDate(new Date())
+        }))
+    : STATIC_PAGE_DEFS;
+
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
   xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 
-  for (const page of STATIC_PAGE_DEFS) {
+  for (const page of pagesToEmit) {
     const loc = page.path === '/' ? `${SITE_URL}/` : `${SITE_URL}${page.path}`;
     xml += '  <url>\n';
     xml += `    <loc>${escapeXml(loc)}</loc>\n`;
@@ -358,7 +381,7 @@ const generatePagesSitemapXml = async (forceRefresh = false) => {
   sitemapCache.pages = {
     xml,
     expiresAt: now + SITEMAP_CACHE_TTL,
-    count: STATIC_PAGE_DEFS.length
+    count: pagesToEmit.length
   };
 
   return xml;
@@ -2586,6 +2609,102 @@ const renderCrawlerHtml = async (reqPath) => {
     }
   }
 
+  // ── 4.9. CUSTOM STATIC / LOCATION PAGES MANAGED VIA SEO API ──────
+  let storedStaticOverride = null;
+  try {
+    storedStaticOverride = await getStoredStaticPageByPath(cleanPath);
+  } catch (e) {}
+
+  if (!bodyContent && storedStaticOverride && !storedStaticOverride.isBuiltin && storedStaticOverride.isPublished !== false) {
+    isNotFound = false;
+    pageTitle = storedStaticOverride.seoTitle || `${storedStaticOverride.h1 || storedStaticOverride.label} | ${BRAND_NAME}`;
+    metaDescription =
+      storedStaticOverride.metaDescription ||
+      `Explore ${storedStaticOverride.h1 || storedStaticOverride.label} at ${BRAND_NAME}, Hyderabad.`;
+    canonicalUrl = storedStaticOverride.canonicalUrl || `${SITE_URL}${cleanPath}`;
+    if (storedStaticOverride.ogImage) {
+      ogImage = storedStaticOverride.ogImage;
+    }
+
+    const breadcrumbSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+        { '@type': 'ListItem', position: 2, name: storedStaticOverride.h1 || storedStaticOverride.label, item: canonicalUrl }
+      ]
+    };
+    const webPageSchema = {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: pageTitle,
+      description: metaDescription,
+      url: canonicalUrl,
+      inLanguage: 'en-IN',
+      publisher: { '@type': 'Florist', name: BRAND_NAME, url: SITE_URL }
+    };
+    structuredData.push(webPageSchema, breadcrumbSchema);
+
+    if (Array.isArray(storedStaticOverride.faqs) && storedStaticOverride.faqs.length > 0) {
+      structuredData.push({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: storedStaticOverride.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.question,
+          acceptedAnswer: { '@type': 'Answer', text: faq.answer }
+        }))
+      });
+    }
+
+    const sectionsHtml = (storedStaticOverride.bodySections || [])
+      .map(
+        (sec) => `
+          <section class="mb-8">
+            ${sec.heading ? `<h2 class="text-2xl font-bold text-slate-900 mb-3">${escapeHtml(sec.heading)}</h2>` : ''}
+            <p class="text-slate-700 leading-relaxed whitespace-pre-line">${escapeHtml(sec.body)}</p>
+          </section>`
+      )
+      .join('');
+
+    const faqsHtml =
+      Array.isArray(storedStaticOverride.faqs) && storedStaticOverride.faqs.length > 0
+        ? `
+          <section class="faq-section mb-10">
+            <h2 class="text-2xl font-bold text-slate-900 mb-4">Frequently Asked Questions</h2>
+            <div class="space-y-4">
+              ${storedStaticOverride.faqs
+                .map(
+                  (faq) => `
+                <article class="p-4 border border-slate-200 rounded-xl bg-white">
+                  <h3 class="font-bold text-slate-900 mb-1">${escapeHtml(faq.question)}</h3>
+                  <p class="text-sm text-slate-600">${escapeHtml(faq.answer)}</p>
+                </article>`
+                )
+                .join('')}
+            </div>
+          </section>`
+        : '';
+
+    bodyContent = `
+      <div class="sbf-crawler-shell max-w-5xl mx-auto px-4 py-8">
+        <nav aria-label="Breadcrumb" class="text-sm mb-4">
+          <a href="/">Home</a> &gt; <span>${escapeHtml(storedStaticOverride.h1 || storedStaticOverride.label)}</span>
+        </nav>
+        <header class="mb-8">
+          <h1 class="text-3xl font-extrabold text-slate-900 mb-3">${escapeHtml(storedStaticOverride.h1 || storedStaticOverride.label)}</h1>
+          ${storedStaticOverride.heroSubtitle ? `<p class="text-lg text-slate-700 leading-relaxed">${escapeHtml(storedStaticOverride.heroSubtitle)}</p>` : ''}
+        </header>
+        ${sectionsHtml}
+        ${faqsHtml}
+        <footer class="studio-info pt-6 border-t border-slate-200 text-xs text-slate-500">
+          <p class="font-bold text-slate-700">${BRAND_NAME} Studio (Est. July 2006)</p>
+          <p>${STUDIO_ADDRESS.streetAddress}, ${STUDIO_ADDRESS.addressLocality}, ${STUDIO_ADDRESS.addressRegion} ${STUDIO_ADDRESS.postalCode} | Phone: <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a></p>
+        </footer>
+      </div>
+    `;
+  }
+
   // ── 5. DEFAULT HOMEPAGE ──────────────────────────────────────────
   if (!bodyContent) {
     pageTitle = 'Flowers & Cakes Delivery in Hyderabad | Spring Blossoms Florist';
@@ -2880,6 +2999,23 @@ const renderCrawlerHtml = async (reqPath) => {
     `;
   }
 
+  // Apply saved SEO override (from /api/seo/admin/static-pages) for any built-in or custom static page
+  let customRobotsDirective = '';
+  if (storedStaticOverride && storedStaticOverride.isPublished !== false) {
+    if (storedStaticOverride.seoTitle) pageTitle = storedStaticOverride.seoTitle;
+    if (storedStaticOverride.metaDescription) metaDescription = storedStaticOverride.metaDescription;
+    if (storedStaticOverride.canonicalUrl) canonicalUrl = storedStaticOverride.canonicalUrl;
+    if (storedStaticOverride.ogImage) ogImage = storedStaticOverride.ogImage;
+    if (storedStaticOverride.noindex) {
+      customRobotsDirective = 'noindex, nofollow';
+    } else if (storedStaticOverride.robots) {
+      customRobotsDirective = storedStaticOverride.robots;
+    }
+    if (storedStaticOverride.schemaJson && typeof storedStaticOverride.schemaJson === 'object') {
+      structuredData.push(storedStaticOverride.schemaJson);
+    }
+  }
+
   // Assemble full HTML document
   let finalHtml = template;
 
@@ -2891,11 +3027,17 @@ const renderCrawlerHtml = async (reqPath) => {
   finalHtml = finalHtml.replace(/<meta\s+(property|name)=["']twitter:[^>]*>/gi, '');
   finalHtml = finalHtml.replace(/<script\s+type=["']application\/ld\+json["']\s+data-prerendered-seo=["']home["']>[\s\S]*?<\/script>/gi, '');
 
+  const robotsMetaTag = isNotFound
+    ? '<meta name="robots" content="noindex, nofollow" />'
+    : customRobotsDirective
+      ? `<meta name="robots" content="${escapeHtml(customRobotsDirective)}" />`
+      : '';
+
   const newHeadTags = `
     <title>${escapeHtml(pageTitle)}</title>
     <meta name="description" content="${escapeHtml(metaDescription)}" />
     <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
-    ${isNotFound ? '<meta name="robots" content="noindex, nofollow" />' : ''}
+    ${robotsMetaTag}
     <meta property="og:title" content="${escapeHtml(pageTitle)}" />
     <meta property="og:description" content="${escapeHtml(metaDescription)}" />
     <meta property="og:type" content="${escapeHtml(ogType)}" />
@@ -3188,6 +3330,14 @@ const resolvePublicRouteStatus = async (rawPath) => {
   if (STATIC_PUBLIC_PATHS.has(lowerPath)) {
     return cacheAndReturn({ status: 200, canonical: cleanPath });
   }
+
+  // Dynamic custom static/location pages created via /api/seo/admin/static-pages
+  try {
+    const customPage = await getStoredStaticPageByPath(lowerPath);
+    if (customPage && customPage.isPublished !== false) {
+      return cacheAndReturn({ status: 200, canonical: customPage.path });
+    }
+  } catch (e) {}
 
   // Product reviews routes: /products/:id/reviews and /products/:id/reviews/:slug
   const prodReviewMatch = cleanPath.match(/^\/products\/([^/]+)\/reviews(?:\/[^/]+)?$/i);
