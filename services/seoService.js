@@ -1849,6 +1849,29 @@ const renderCrawlerHtml = async (reqPath) => {
 
       structuredData.push(productSchema, breadcrumbSchema);
 
+      // Fetch real sibling/neighbor products for strong internal linking in crawler SSR
+      let relatedSsrProducts = [];
+      try {
+        const prisma = require('../config/prisma');
+        const catalogRows = await prisma.product.findMany({
+          where: { isVisible: true, approvalStatus: 'approved' },
+          select: { id: true, name: true, price: true },
+          orderBy: { createdAt: 'desc' },
+          take: 250
+        });
+        const currIdx = catalogRows.findIndex((r) => String(r.id) === String(product._id));
+        const seenRel = new Set([String(product._id)]);
+        const baseIdx = currIdx >= 0 ? currIdx : 0;
+        for (const offset of [1, 2, -1, 3, -2, 5]) {
+          if (relatedSsrProducts.length >= 6 || catalogRows.length <= 1) break;
+          const candidate = catalogRows[(baseIdx + offset + catalogRows.length) % catalogRows.length];
+          if (candidate && !seenRel.has(String(candidate.id))) {
+            seenRel.add(String(candidate.id));
+            relatedSsrProducts.push(candidate);
+          }
+        }
+      } catch (e) {}
+
       bodyContent = `
         <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
           <nav aria-label="Breadcrumb" class="text-sm mb-4">
@@ -1877,6 +1900,13 @@ const renderCrawlerHtml = async (reqPath) => {
               </div>
             </div>
           </article>
+          ${relatedSsrProducts.length > 0 ? `
+          <section class="mt-10 pt-6 border-t border-slate-200">
+            <h2 class="text-xl font-bold text-slate-900 mb-4">You May Also Like</h2>
+            <ul class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              ${relatedSsrProducts.map(r => `<li class="p-3 border border-slate-200 rounded-xl"><a href="/product/${escapeHtml(r.id)}" class="font-semibold text-slate-900 hover:text-rose-600">${escapeHtml(r.name)}</a> <span class="text-rose-600 font-bold">₹${Number(r.price || 0)}</span></li>`).join('')}
+            </ul>
+          </section>` : ''}
         </div>
       `;
     } else {
@@ -2321,22 +2351,53 @@ const renderCrawlerHtml = async (reqPath) => {
         { '@type': 'ListItem', position: 2, name: info.h1, item: canonicalUrl }
       ]
     });
+    let shopCatalogProducts = [];
+    if (cleanPath === '/shop') {
+      try {
+        const prisma = require('../config/prisma');
+        shopCatalogProducts = await prisma.product.findMany({
+          where: { isVisible: true, approvalStatus: 'approved' },
+          select: { id: true, name: true, price: true },
+          orderBy: { createdAt: 'desc' }
+        });
+      } catch (e) {}
+    }
+
     bodyContent = `
-      <div class="sbf-crawler-shell p-6 max-w-4xl mx-auto">
+      <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
         <nav aria-label="Breadcrumb" class="text-sm mb-4">
           <a href="/">Home</a> &gt; <span>${escapeHtml(info.h1)}</span>
         </nav>
         <h1 class="text-3xl font-extrabold text-slate-900 mb-4">${escapeHtml(info.h1)}</h1>
         <p class="text-base text-slate-700 leading-relaxed mb-6">${escapeHtml(info.body)}</p>
-        <nav aria-label="Quick Links" class="flex flex-wrap gap-3 text-sm font-semibold">
+        <nav aria-label="Quick Links" class="flex flex-wrap gap-3 text-sm font-semibold mb-8">
           <a href="/shop">Shop All Flowers</a>
+          <a href="/flowers">Fresh Flowers</a>
           <a href="/roses">Rose Bouquets</a>
+          <a href="/baskets">Gift Baskets</a>
+          <a href="/chocolate-baskets">Chocolate Baskets</a>
+          <a href="/shop/chocolates">Chocolates</a>
+          <a href="/premium-chocolates">Premium Chocolates</a>
           <a href="/cakes">Cakes</a>
           <a href="/combos">Combos</a>
+          <a href="/combo-packs">Combo Packs</a>
+          <a href="/anniversary-gifts">Anniversary Gifts</a>
+          <a href="/love-arrangements">Love Arrangements</a>
+          <a href="/kids-birthday">Kids Birthday</a>
+          <a href="/party-arrangements">Party Arrangements</a>
+          <a href="/valentine-shop">Valentine&apos;s Shop</a>
           <a href="/plants">Buy Plants Online</a>
           <a href="/flower-delivery-hyderabad">Hyderabad Delivery</a>
           <a href="/flower-delivery-secunderabad">Secunderabad Delivery</a>
+          <a href="/sitemap">Sitemap</a>
         </nav>
+        ${shopCatalogProducts.length > 0 ? `
+        <section class="catalog-products mt-6">
+          <h2 class="text-2xl font-bold text-slate-900 mb-4">Complete Hyderabad Floral &amp; Gift Catalog (${shopCatalogProducts.length})</h2>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+            ${shopCatalogProducts.map(p => `<li class="p-3 border border-slate-200 rounded-xl"><a href="/product/${escapeHtml(p.id)}" class="font-semibold text-slate-900 hover:text-rose-600">${escapeHtml(p.name)}</a> <span class="text-rose-600 font-bold">₹${Number(p.price || 0)}</span></li>`).join('')}
+          </ul>
+        </section>` : ''}
       </div>
     `;
   }
@@ -2531,7 +2592,7 @@ const renderCrawlerHtml = async (reqPath) => {
             }
           },
           orderBy: { createdAt: 'desc' },
-          take: 12
+          take: 120
         });
         products = rows.map(r => ({
           _id: r.id,
@@ -2594,7 +2655,7 @@ const renderCrawlerHtml = async (reqPath) => {
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
                 ${products.map(p => `
                   <article class="product-card border border-slate-200 rounded-xl p-4">
-                    <a href="/product/${p.slug || p._id}" class="block">
+                    <a href="/product/${p._id}" class="block">
                       <img src="${p.images && p.images[0] ? escapeHtml(p.images[0]) : ogImage}" alt="${escapeHtml(p.title)}" class="w-full h-48 object-cover rounded-lg mb-3" width="400" height="400" loading="lazy" />
                       <h3 class="font-bold text-slate-900 text-base hover:text-rose-600">${escapeHtml(p.title)}</h3>
                       <p class="text-rose-600 font-bold mt-1">₹${p.price}</p>
@@ -2901,20 +2962,37 @@ const renderCrawlerHtml = async (reqPath) => {
         <nav aria-label="Main Navigation" class="mb-8 pb-4 border-b border-slate-200">
           <ul class="flex flex-wrap gap-4 text-sm font-semibold text-slate-700">
             <li><a href="/shop" class="hover:text-rose-600">All Flowers</a></li>
+            <li><a href="/flowers" class="hover:text-rose-600">Fresh Flowers</a></li>
             <li><a href="/bouquets" class="hover:text-rose-600">Flower Bouquets</a></li>
             <li><a href="/roses" class="hover:text-rose-600">Roses</a></li>
+            <li><a href="/baskets" class="hover:text-rose-600">Gift Baskets</a></li>
+            <li><a href="/chocolate-baskets" class="hover:text-rose-600">Chocolate Baskets</a></li>
+            <li><a href="/shop/chocolates" class="hover:text-rose-600">Chocolates</a></li>
+            <li><a href="/premium-chocolates" class="hover:text-rose-600">Premium Chocolates</a></li>
             <li><a href="/sunflowers" class="hover:text-rose-600">Sunflowers</a></li>
             <li><a href="/orchids" class="hover:text-rose-600">Orchids</a></li>
             <li><a href="/lavender-lisianthus" class="hover:text-rose-600">Lisianthus</a></li>
             <li><a href="/carnation" class="hover:text-rose-600">Carnations</a></li>
             <li><a href="/cakes" class="hover:text-rose-600">Cakes</a></li>
             <li><a href="/combos" class="hover:text-rose-600">Combos</a></li>
+            <li><a href="/combo-packs" class="hover:text-rose-600">Combo Packs</a></li>
+            <li><a href="/anniversary-gifts" class="hover:text-rose-600">Anniversary Gifts</a></li>
+            <li><a href="/love-arrangements" class="hover:text-rose-600">Love Arrangements</a></li>
+            <li><a href="/kids-birthday" class="hover:text-rose-600">Kids Birthday</a></li>
+            <li><a href="/party-arrangements" class="hover:text-rose-600">Party Arrangements</a></li>
+            <li><a href="/valentine-special" class="hover:text-rose-600">Valentine&apos;s Special</a></li>
+            <li><a href="/valentine-shop" class="hover:text-rose-600">Valentine&apos;s Shop</a></li>
+            <li><a href="/occasions" class="hover:text-rose-600">Occasions</a></li>
             <li><a href="/plants" class="hover:text-rose-600">Plants Online</a></li>
             <li><a href="/shop/indoor-plants" class="hover:text-rose-600">Indoor Plants</a></li>
             <li><a href="/shop/outdoor-plants" class="hover:text-rose-600">Outdoor Plants</a></li>
+            <li><a href="/shop/succulents" class="hover:text-rose-600">Succulents</a></li>
             <li><a href="/blog" class="hover:text-rose-600">Floral Blog</a></li>
             <li><a href="/flower-delivery-hyderabad" class="hover:text-rose-600">Hyderabad Delivery</a></li>
+            <li><a href="/cake-delivery-hyderabad" class="hover:text-rose-600">Hyderabad Cakes</a></li>
             <li><a href="/flower-delivery-secunderabad" class="hover:text-rose-600">Secunderabad Delivery</a></li>
+            <li><a href="/cake-delivery-secunderabad" class="hover:text-rose-600">Secunderabad Cakes</a></li>
+            <li><a href="/sitemap" class="hover:text-rose-600">Sitemap</a></li>
             <li><a href="/contact" class="hover:text-rose-600">Contact Us</a></li>
           </ul>
         </nav>
