@@ -1519,11 +1519,157 @@ const renderSitemapUiHtml = async (type = 'index') => {
 // Generate clean, SEO-friendly robots.txt for the main storefront (https://sbflorist.in)
 const generateRobotsTxt = () => {
   return `# Robots.txt for Spring Blossoms Florist (https://sbflorist.in)
+# Clean, RFC 9309 compliant rules tailored for SBFlorist
+
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /vendor/
+Disallow: /marketing/
+Disallow: /checkout/
+Disallow: /cart
+Disallow: /orders/
+Disallow: /profile
+Disallow: /account/
+Disallow: /login
+Disallow: /signup
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /track
+Disallow: /shop?q=
+Disallow: /*?utm_source=
+Disallow: /*?utm_medium=
+Disallow: /*?utm_campaign=
+Disallow: /*?fbclid=
+Disallow: /*?gclid=
+Disallow: /*?sort=
+Disallow: /*?minPrice=
+Disallow: /*?maxPrice=
 
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard/
+Disallow: /vendor/
+Disallow: /marketing/
+Disallow: /checkout/
+Disallow: /cart
+Disallow: /orders/
+Disallow: /profile
+Disallow: /account/
+Disallow: /login
+Disallow: /signup
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /track
+Disallow: /shop?q=
+
+User-agent: Googlebot-Image
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: Storebot-Google
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+# AI Search & GEO Discovery Crawlers
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+# SEO Audit Crawlers
+User-agent: SemrushBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: SiteAuditBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+User-agent: AhrefsBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /checkout/
+Disallow: /cart
+
+# Block low-value scraper bots
+User-agent: SeekportBot
+Disallow: /
+
+# Official XML Sitemaps
 Sitemap: ${SITE_URL}/sitemap.xml
+Sitemap: ${SITE_URL}/sitemap-pages.xml
+Sitemap: ${SITE_URL}/sitemap-categories.xml
+Sitemap: ${SITE_URL}/sitemap-products.xml
+Sitemap: ${SITE_URL}/sitemap-occasions.xml
+Sitemap: ${SITE_URL}/sitemap-blog.xml
 `;
 };
 
