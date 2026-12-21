@@ -1521,11 +1521,6 @@ const generateRobotsTxt = () => {
   return `# Robots.txt for Spring Blossoms Florist (https://sbflorist.in)
 User-agent: *
 Allow: /
-
-# Non-public API endpoints
-# Admin, dashboard, marketing, auth, cart, checkout, wishlist & profile routes
-# remain crawlable with X-Robots-Tag and meta robots noindex so search engines
-# cleanly de-index them without "Indexed, though blocked by robots.txt" issues.
 Disallow: /api/
 
 Sitemap: ${SITE_URL}/sitemap.xml
