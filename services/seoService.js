@@ -260,8 +260,9 @@ const buildCanonicalCategoryItems = async () => {
     });
   }
 
-  // Ensure canonical plant hub & core plant collection routes are indexed without duplicates
+  // Ensure canonical plant hub & core transactional flower routes are indexed without duplicates
   const canonicalPlantRoutes = [
+    { slug: 'shop-flowers', name: 'Flower Bouquets Online | Shop Fresh Roses & Blooms', cleanPath: '/shop/flowers' },
     { slug: 'plants', name: 'Plants Online | Indoor Plants & Green Collections', cleanPath: '/plants' },
     { slug: 'indoor-plants', name: 'Indoor Plants Online in Hyderabad', cleanPath: '/shop/indoor-plants' },
     { slug: 'outdoor-plants', name: 'Outdoor Plants Online in Hyderabad', cleanPath: '/shop/outdoor-plants' },
@@ -1726,8 +1727,8 @@ const renderCrawlerHtml = async (reqPath) => {
   const cleanPath = (reqPath || '/').split('?')[0].replace(/\/+$/, '') || '/';
 
   // Default Homepage Metadata
-  let pageTitle = 'Spring Blossoms Florist | Buy Flowers & Gifts Online in India';
-  let metaDescription = 'Order fresh flower bouquets, roses, cakes, and gift hampers online from Spring Blossoms Florist. Celebrate birthdays, anniversaries, and special occasions with same-day delivery in Hyderabad.';
+  let pageTitle = 'Florist in Hyderabad | Fresh Flowers & Delivery | SBFlorist';
+  let metaDescription = 'Trusted florist in Hyderabad since 2006. Shop fresh flower bouquets, roses, cakes & gift hampers from Spring Blossoms Florist with same-day delivery.';
   let canonicalUrl = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath}`;
   let ogImage = `${SITE_URL}/images/og-preview.jpg?v=3`;
   let ogType = 'website';
@@ -1737,14 +1738,14 @@ const renderCrawlerHtml = async (reqPath) => {
 
   // ── 0.5. BLOG HUB & BLOG POST PAGES ──────────────────────────────
   if (cleanPath === '/blog') {
-    pageTitle = 'Flower & Gifting Guides Blog | Spring Blossoms Florist';
-    metaDescription = 'Explore expert flower care tips, rose color meanings, tulip and orchid guides, and birthday & anniversary gifting ideas by Spring Blossoms Florist.';
+    pageTitle = 'Florist Blog Hyderabad | Flower Care & Gifting Guides | SBFlorist';
+    metaDescription = 'Explore the Spring Blossoms Florist blog in Hyderabad for flower care tips, rose meanings, bouquet gifting ideas & Hyderabad delivery guides. Read now.';
     canonicalUrl = `${SITE_URL}/blog`;
     const posts = await getAllBlogPosts(false).catch(() => []);
     structuredData.push({
       '@context': 'https://schema.org',
       '@type': 'Blog',
-      name: 'Spring Blossoms Florist Botanical & Gifting Journal',
+      name: 'Florist Blog Hyderabad — Spring Blossoms Florist Journal',
       url: canonicalUrl,
       description: metaDescription,
       publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: BRAND_NAME, url: SITE_URL }
@@ -1752,10 +1753,10 @@ const renderCrawlerHtml = async (reqPath) => {
     bodyContent = `
       <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
         <nav aria-label="Breadcrumb" class="text-sm mb-4">
-          <a href="/">Home</a> &gt; <span>Blog &amp; Flower Guides</span>
+          <a href="/">Home</a> &gt; <span>Florist Blog Hyderabad</span>
         </nav>
         <header class="mb-8">
-          <h1 class="text-3xl font-extrabold text-slate-900 mb-3">Flower Care, Symbolism &amp; Gifting Guides</h1>
+          <h1 class="text-3xl font-extrabold text-slate-900 mb-3">Florist Blog Hyderabad &mdash; Flower Care, Meanings &amp; Gifting Guides</h1>
           <p class="text-lg text-slate-700 leading-relaxed">${escapeHtml(metaDescription)}</p>
         </header>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1788,7 +1789,7 @@ const renderCrawlerHtml = async (reqPath) => {
       structuredData.push(
         {
           '@context': 'https://schema.org',
-          '@type': 'BlogPosting',
+          '@type': ['BlogPosting', 'Article'],
           headline: post.title,
           description: metaDescription,
           image: [ogImage],
@@ -2911,8 +2912,8 @@ const renderCrawlerHtml = async (reqPath) => {
 
   // ── 5. DEFAULT HOMEPAGE ──────────────────────────────────────────
   if (!bodyContent) {
-    pageTitle = 'Flowers & Cakes Delivery in Hyderabad | Spring Blossoms Florist';
-    metaDescription = 'Order fresh flower bouquets, roses, celebration cakes, gift hampers, and live plants in Hyderabad & Secunderabad from Spring Blossoms Florist, established in 2006.';
+    pageTitle = 'Florist in Hyderabad | Fresh Flowers & Delivery | SBFlorist';
+    metaDescription = 'Trusted florist in Hyderabad since 2006. Shop fresh flower bouquets, roses, cakes & gift hampers from Spring Blossoms Florist with same-day delivery.';
     canonicalUrl = `${SITE_URL}/`;
 
     // Fetch sample featured products for crawlable homepage links
@@ -3358,6 +3359,7 @@ const STATIC_PUBLIC_PATHS = new Set([
   '/cakes',
   '/combos',
   '/plants',
+  '/shop/flowers',
   '/shop/indoor-plants',
   '/shop/outdoor-plants',
   '/shop/live-plants',
