@@ -2744,9 +2744,10 @@ const getSharePreview = async (req, res) => {
         "itemCondition": "https://schema.org/NewCondition",
         "availability": "https://schema.org/InStock",
         "seller": {
-          "@type": "Florist",
+          "@type": "Organization",
+          "@id": "https://sbflorist.in/#organization",
           "name": "Spring Blossoms Florist",
-          "telephone": "+91 88860 03009"
+          "url": "https://sbflorist.in/"
         },
         "hasMerchantReturnPolicy": {
           "@type": "MerchantReturnPolicy",

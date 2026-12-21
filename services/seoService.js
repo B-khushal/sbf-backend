@@ -1601,7 +1601,7 @@ const renderCrawlerHtml = async (reqPath) => {
       name: 'Spring Blossoms Florist Botanical & Gifting Journal',
       url: canonicalUrl,
       description: metaDescription,
-      publisher: { '@type': 'Florist', name: BRAND_NAME, url: SITE_URL }
+      publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: BRAND_NAME, url: SITE_URL }
     });
     bodyContent = `
       <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
@@ -1650,7 +1650,8 @@ const renderCrawlerHtml = async (reqPath) => {
           dateModified: post.updatedAt || post.publishedAt,
           author: { '@type': 'Organization', name: post.author || BRAND_NAME },
           publisher: {
-            '@type': 'Florist',
+            '@type': 'Organization',
+            '@id': `${SITE_URL}/#organization`,
             name: BRAND_NAME,
             logo: { '@type': 'ImageObject', url: `${SITE_URL}/images/logo_final.png` }
           },
@@ -1781,7 +1782,7 @@ const renderCrawlerHtml = async (reqPath) => {
             ? 'https://schema.org/OutOfStock'
             : 'https://schema.org/InStock',
           seller: {
-            '@type': 'Florist',
+            '@type': 'Organization',
             '@id': `${SITE_URL}/#organization`,
             name: BRAND_NAME,
             url: `${SITE_URL}/`
@@ -2110,7 +2111,8 @@ const renderCrawlerHtml = async (reqPath) => {
         url: canonicalUrl
       },
       organizer: {
-        '@type': 'Florist',
+        '@type': 'Organization',
+        '@id': `${SITE_URL}/#organization`,
         name: BRAND_NAME,
         url: SITE_URL
       },
@@ -2697,7 +2699,7 @@ const renderCrawlerHtml = async (reqPath) => {
       description: metaDescription,
       url: canonicalUrl,
       inLanguage: 'en-IN',
-      publisher: { '@type': 'Florist', name: BRAND_NAME, url: SITE_URL }
+      publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: BRAND_NAME, url: SITE_URL }
     };
     structuredData.push(webPageSchema, breadcrumbSchema);
 
@@ -2901,7 +2903,6 @@ const renderCrawlerHtml = async (reqPath) => {
           description: 'Online flower, bouquet, cake, gift hamper, and plant delivery storefront for Hyderabad and Secunderabad by Spring Blossoms Florist.',
           inLanguage: 'en-IN',
           publisher: { '@id': `${SITE_URL}/#organization` },
-          logo: { '@id': `${SITE_URL}/#logo` },
           sameAs: verifiedSameAs,
           potentialAction: {
             '@type': 'SearchAction',
