@@ -1909,6 +1909,7 @@ const renderCrawlerHtml = async (reqPath) => {
           ? product.images.map(img => img.startsWith('/') ? `${SITE_URL}${img}` : img)
           : [ogImage],
         sku: String(product._id),
+        mpn: String(product._id),
         ...(hasReviews ? {
           aggregateRating: {
             '@type': 'AggregateRating',
@@ -1923,7 +1924,8 @@ const renderCrawlerHtml = async (reqPath) => {
           url: canonicalUrl,
           priceCurrency: 'INR',
           price: finalPrice,
-          priceValidUntil: '2026-12-31',
+          validFrom: '2026-01-01',
+          priceValidUntil: '2027-12-31',
           itemCondition: 'https://schema.org/NewCondition',
           availability: (product.stock !== undefined && product.stock <= 0)
             ? 'https://schema.org/OutOfStock'

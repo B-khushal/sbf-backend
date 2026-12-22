@@ -2734,12 +2734,18 @@ const getSharePreview = async (req, res) => {
       "name": product ? product.title : metaData.title,
       "image": [metaData.image],
       "description": metaData.description,
+      "brand": {
+        "@type": "Brand",
+        "name": "Spring Blossoms Florist"
+      },
       "sku": product ? String(product.sku || product._id || idOrSlug) : String(idOrSlug),
+      "mpn": product ? String(product._id || idOrSlug) : String(idOrSlug),
       "offers": {
         "@type": "Offer",
         "url": metaData.url,
         "priceCurrency": "INR",
         "price": metaData.price,
+        "validFrom": "2026-01-01",
         "priceValidUntil": "2027-12-31",
         "itemCondition": "https://schema.org/NewCondition",
         "availability": "https://schema.org/InStock",
@@ -2752,7 +2758,8 @@ const getSharePreview = async (req, res) => {
         "hasMerchantReturnPolicy": {
           "@type": "MerchantReturnPolicy",
           "applicableCountry": "IN",
-          "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"
+          "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted",
+          "merchantReturnLink": "https://sbflorist.in/refund-policy"
         },
         "shippingDetails": {
           "@type": "OfferShippingDetails",
