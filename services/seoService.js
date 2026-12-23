@@ -1949,13 +1949,10 @@ const renderCrawlerHtml = async (reqPath) => {
               value: finalPrice >= 999 ? 0 : 150,
               currency: 'INR'
             },
-            shippingDestination: [
-              {
-                '@type': 'DefinedRegion',
-                addressCountry: 'IN',
-                addressRegion: 'Telangana'
-              }
-            ],
+            shippingDestination: {
+              '@type': 'DefinedRegion',
+              addressCountry: 'IN'
+            },
             deliveryTime: {
               '@type': 'ShippingDeliveryTime',
               handlingTime: {

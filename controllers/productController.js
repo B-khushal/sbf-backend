@@ -2770,8 +2770,7 @@ const getSharePreview = async (req, res) => {
           },
           "shippingDestination": {
             "@type": "DefinedRegion",
-            "addressCountry": "IN",
-            "addressRegion": "Telangana"
+            "addressCountry": "IN"
           },
           "deliveryTime": {
             "@type": "ShippingDeliveryTime",
