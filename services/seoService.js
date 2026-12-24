@@ -2031,7 +2031,14 @@ const renderCrawlerHtml = async (reqPath) => {
               <h1 class="text-3xl font-extrabold text-slate-900 mb-2">${escapeHtml(productH1)}</h1>
               <p class="text-2xl font-bold text-rose-600 mb-4">₹${finalPrice} <span class="text-sm font-normal text-slate-500">Inclusive of all taxes</span></p>
               <div class="description text-slate-700 leading-relaxed mb-6">
-                <p>${escapeHtml(product.description ? String(product.description).replace(/<[^>]+>/g, ' ').trim() : metaDescription)}</p>
+                <p>${escapeHtml((() => {
+                  const rawDesc = product.description ? String(product.description).replace(/<[^>]+>/g, ' ').replace(/\*([^*\n]+)\*/g, '$1').replace(/\s+/g, ' ').trim() : '';
+                  const studioNote = productIntent.isPlant
+                    ? `${product.title} is hand-selected and potted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with hand-delivery across Hyderabad & Secunderabad for orders placed before 6:00 PM IST.`
+                    : `${product.title} is handcrafted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with a complimentary printed message card and same-day (order before 6:00 PM IST) or midnight (11:00 PM – 11:59 PM IST) delivery across Hyderabad & Secunderabad.`;
+                  if (rawDesc.length >= 100) return rawDesc;
+                  return rawDesc ? `${rawDesc.replace(/\.+$/, '')}. ${studioNote}` : (metaDescription || studioNote);
+                })())}</p>
                 ${Array.isArray(product.details) && product.details.length > 0 ? `<ul class="list-disc pl-5 mt-3 space-y-1">${product.details.slice(0, 8).map(d => `<li>${escapeHtml(String(d))}</li>`).join('')}</ul>` : ''}
                 ${Array.isArray(product.careInstructions) && product.careInstructions.length > 0 ? `<h2 class="text-lg font-bold text-slate-900 mt-4 mb-2">Care Instructions</h2><ul class="list-disc pl-5 space-y-1">${product.careInstructions.slice(0, 6).map(c => `<li>${escapeHtml(String(c))}</li>`).join('')}</ul>` : ''}
               </div>
@@ -2223,7 +2230,7 @@ const renderCrawlerHtml = async (reqPath) => {
           <h2 class="text-xl font-bold text-slate-900 mb-2">Need Immediate Support?</h2>
           <p class="text-slate-700 mb-1">WhatsApp &amp; Phone: <a href="tel:${PHONE_NUMBER}">${PHONE_NUMBER}</a></p>
           <p class="text-slate-700 mb-1">Email: <a href="mailto:contact@sbflorist.in">contact@sbflorist.in</a></p>
-          <p class="text-slate-700">Studio: ${STUDIO_ADDRESS.streetAddress}, ${STUDIO_ADDRESS.addressLocality}, ${STUDIO_ADDRESS.addressRegion} 500028</p>
+          <p class="text-slate-700">Studio: ${STUDIO_ADDRESS.streetAddress}, ${STUDIO_ADDRESS.addressLocality}, ${STUDIO_ADDRESS.addressRegion} ${STUDIO_ADDRESS.postalCode}</p>
         </section>
       </div>
     `;
@@ -2675,18 +2682,34 @@ const renderCrawlerHtml = async (reqPath) => {
         'outdoor-plants': 'Outdoor Plants Online in Hyderabad',
         'live-plants': 'Buy Live Plants Online in Hyderabad'
       };
-      const pageH1 = plantSsr ? plantSsr.h1 : (categoryH1Map[candidateSlug] || `${entityName} in Hyderabad`);
+      const isShopFlowersPath = cleanPath === '/shop/flowers';
+      const isFlowersHubPath = cleanPath === '/flowers';
+      const pageH1 = plantSsr
+        ? plantSsr.h1
+        : isShopFlowersPath
+          ? 'Shop Flower Bouquets Online'
+          : isFlowersHubPath
+            ? 'Buy Flowers Online in Hyderabad'
+            : (categoryH1Map[candidateSlug] || `${entityName} in Hyderabad`);
 
       pageTitle = plantSsr
         ? plantSsr.title
-        : ((category && (category.metaTitle || category.seoTitle))
-          ? (category.metaTitle || category.seoTitle)
-          : `${entityName} Delivery in Hyderabad | Spring Blossoms Florist`);
+        : isShopFlowersPath
+          ? 'Flower Bouquets Online | Shop Fresh Roses & Blooms | SBFlorist'
+          : isFlowersHubPath
+            ? 'Buy Flowers Online Hyderabad | Fresh Bouquets | SBFlorist'
+            : ((category && (category.metaTitle || category.seoTitle))
+              ? (category.metaTitle || category.seoTitle)
+              : `${entityName} Delivery in Hyderabad | Spring Blossoms Florist`);
       metaDescription = plantSsr
         ? plantSsr.description
-        : ((category && (category.metaDescription || category.seoDescription))
-          ? (category.metaDescription || category.seoDescription)
-          : entityDesc);
+        : isShopFlowersPath
+          ? 'Filter and shop fresh flower bouquets online from Spring Blossoms Florist with live INR pricing and same-day delivery across Hyderabad & Secunderabad.'
+          : isFlowersHubPath
+            ? 'Buy flowers online in Hyderabad from Spring Blossoms Florist. Fresh Dutch roses, lilies, orchids & bouquets with same-day & midnight delivery.'
+            : ((category && (category.metaDescription || category.seoDescription))
+              ? (category.metaDescription || category.seoDescription)
+              : entityDesc);
       canonicalUrl = plantSsr ? `${SITE_URL}${plantSsr.canonicalPath}` : `${SITE_URL}${cleanPath}`;
 
       const breadcrumbList = [

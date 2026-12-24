@@ -2834,11 +2834,11 @@ const getSharePreview = async (req, res) => {
               <p>${metaData.description}</p>
             </div>
             <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 0.75rem; padding: 1rem; font-size: 0.875rem; color: #881337; margin-bottom: 1.5rem;">
-              <p style="margin: 0 0 0.5rem 0;"><strong>⚡ Same-Day Delivery in Hyderabad:</strong> Order before 6:00 PM for doorstep hand-delivery today.</p>
+              <p style="margin: 0 0 0.5rem 0;"><strong>⚡ Same-Day Delivery in Hyderabad &amp; Secunderabad:</strong> Order before 6:00 PM IST for doorstep hand-delivery today.</p>
               <p style="margin: 0 0 0.5rem 0;"><strong>🌙 Midnight Surprise:</strong> 11:00 PM - 11:59 PM slot available.</p>
               <p style="margin: 0;"><strong>🚚 Free Delivery:</strong> On your 1st order and orders ₹999+.</p>
             </div>
-            <p style="font-size: 0.875rem; color: #64748b;">Studio: Door No. 12-2-786/A &amp; B, Najam Centre, Pillar No. 32, Rethi Bowli, Mehdipatnam, Hyderabad 500028 | Phone: <a href="tel:+919949683222">+91 9949683222</a></p>
+            <p style="font-size: 0.875rem; color: #64748b;">Studio: Pillar Number 32, Najam Centre, A/B, Door No. 12-2, 786, Rethi Bowli Road, Mehdipatnam, Hyderabad, Telangana 500006 | Phone: <a href="tel:+919949683222">+91 9949683222</a></p>
           </div>
         </div>
       </div>

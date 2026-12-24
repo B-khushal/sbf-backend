@@ -958,7 +958,7 @@ const generateInvoiceHTML = (orderData) => {
                     <div style="font-size: 10px; color: #c5a880; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px;">A Reason to Express</div>
                     <div style="font-size: 10px; color: #64748b; line-height: 1.35;">
                       Door No. 12-2-786/A & B, Najam Centre, Pillar No. 32,<br>
-                      Rethi Bowli, Mehdipatnam, Hyderabad, Telangana 500028<br>
+                      Rethi Bowli, Mehdipatnam, Hyderabad, Telangana 500006<br>
                       <strong>Ph:</strong> +91 9949683222
                     </div>
                   </td>
@@ -1536,7 +1536,7 @@ const generateDeliveryConfirmationWithInvoiceEmail = (orderData) => {
 
             <div class="invoice-head">
               <p class="invoice-title">Invoice</p>
-              <p class="invoice-sub">Spring Blossoms Florist • Door No. 12-2-786/A & B, Najam Centre, Pillar No. 32, Rethi Bowli, Mehdipatnam, Hyderabad, Telangana 500028</p>
+              <p class="invoice-sub">Spring Blossoms Florist • Pillar Number 32, Najam Centre, A/B, Door No. 12-2, 786, Rethi Bowli Road, Mehdipatnam, Hyderabad, Telangana 500006</p>
               <p class="invoice-sub">Phone: 9949683222 • Email: contact@sbflorist.in • ${getFrontendUrl().replace(/^https?:\/\//, '')}</p>
             </div>
 

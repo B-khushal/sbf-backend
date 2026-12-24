@@ -235,8 +235,8 @@ const getContactInfo = async (req, res) => {
         area: 'Pillar No. 32, Rethi Bowli, Mehdipatnam',
         city: 'Hyderabad',
         state: 'Telangana',
-        pincode: '500028',
-        landmark: 'Near Tolichihocki, HITEC City'
+        pincode: '500006',
+        landmark: 'Pillar Number 32, PVNR Expressway, Mehdipatnam'
       },
       phone: {
         primary: '+91 9949683222',
@@ -244,13 +244,13 @@ const getContactInfo = async (req, res) => {
       },
       email: 'contact@sbflorist.in',
       businessHours: {
-        monday: '9:00 AM - 8:00 PM',
-        tuesday: '9:00 AM - 8:00 PM',
-        wednesday: '9:00 AM - 8:00 PM',
-        thursday: '9:00 AM - 8:00 PM',
-        friday: '9:00 AM - 8:00 PM',
-        saturday: '9:00 AM - 8:00 PM',
-        sunday: '10:00 AM - 6:00 PM'
+        monday: '8:00 AM - 11:00 PM',
+        tuesday: '8:00 AM - 11:00 PM',
+        wednesday: '8:00 AM - 11:00 PM',
+        thursday: '8:00 AM - 11:00 PM',
+        friday: '8:00 AM - 11:00 PM',
+        saturday: '8:00 AM - 11:00 PM',
+        sunday: '8:00 AM - 11:00 PM'
       },
       socialMedia: {
         website: 'www.sbflorist.in',

@@ -40,8 +40,8 @@ const getPdfHeader = (documentTitle = '') => {
                     <td style="width: 50%; vertical-align: top; text-align: right;">
                         <div style="color: #4b5563; font-size: 11px; line-height: 1.4;">
                             <strong style="font-size: 14px; color: #111827;">Spring Blossoms Florist</strong><br>
-                            Nizam Building, Rethiboli<br>
-                            Hyderabad, Telangana 500028<br>
+                            Pillar No. 32, Najam Centre, Rethi Bowli Road, Mehdipatnam<br>
+                            Hyderabad, Telangana 500006<br>
                             Phone: +91 9949683222<br>
                             Website: sbflorist.in
                         </div>

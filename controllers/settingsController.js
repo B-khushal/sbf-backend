@@ -629,7 +629,7 @@ exports.getFooterSettings = async (req, res) => {
         contactInfo: {
           email: "contact@sbflorist.in",
           phone: "+91 9949683222",
-          address: "Door No. 12-2-786/A & B, Najam Centre, Pillar No. 32,Rethi Bowli, Mehdipatnam, Hyderabad, Telangana 500028"
+          address: "Pillar Number 32, Najam Centre, A/B, Door No. 12-2, 786, Rethi Bowli Road, Mehdipatnam, Hyderabad, Telangana 500006"
         },
         links: [
           {
@@ -761,7 +761,7 @@ exports.getSamplePdf = async (req, res) => {
                 apartment: 'Pillar No. 32, Rethi Bowli, Mehdipatnam',
                 city: 'Hyderabad',
                 state: 'Telangana',
-                zipCode: '500028',
+                zipCode: '500006',
                 phone: '+919949683222',
                 deliveryDate: new Date(),
                 timeSlot: '10:00 AM - 2:00 PM',
@@ -772,7 +772,7 @@ exports.getSamplePdf = async (req, res) => {
                 receiverAddress: 'Door No. 12-2-786/A & B, Najam Centre',
                 receiverCity: 'Hyderabad',
                 receiverState: 'Telangana',
-                receiverZipCode: '500028',
+                receiverZipCode: '500006',
                 giftMessage: 'Hope these beautiful flowers brighten your day!'
             },
             items: [
