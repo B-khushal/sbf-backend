@@ -6,14 +6,9 @@ const DeliverySetting = require('../models/DeliverySetting');
 const DeliveryZone = require('../models/DeliveryZone');
 const deliveryNotificationService = require('./deliveryNotificationService');
 const { lookupPincode, normalizePincode } = require('../data/serviceablePincodes');
+const { DEFAULT_DELIVERY_SLOTS } = require('../constants/businessDeliveryPolicy');
 
-const DEFAULT_SLOT_CONFIG = [
-  { id: 'same_day', label: 'Same-Day Standard', time: '9:00 AM - 9:00 PM', extraCharge: 150, cutoffHour: 18, enabled: true, description: 'Delivered anytime between 9 AM & 9 PM' },
-  { id: 'morning', label: 'Morning', time: '9:00 AM - 12:00 PM', extraCharge: 150, cutoffHour: 9, enabled: true, description: 'Fresh morning hand-delivery' },
-  { id: 'afternoon', label: 'Afternoon', time: '1:00 PM - 4:00 PM', extraCharge: 150, cutoffHour: 13, enabled: true, description: 'Guaranteed afternoon window' },
-  { id: 'evening', label: 'Evening', time: '5:00 PM - 8:00 PM', extraCharge: 150, cutoffHour: 17, enabled: true, description: 'Popular evening celebration slot' },
-  { id: 'midnight', label: 'Midnight Express', time: '10:00 PM - 12:00 AM', extraCharge: 300, cutoffHour: 20, enabled: true, description: 'Surprise midnight doorstep delivery' },
-];
+const DEFAULT_SLOT_CONFIG = DEFAULT_DELIVERY_SLOTS.map((slot) => ({ ...slot }));
 
 const getIstNow = () => {
   const now = new Date();

@@ -10,16 +10,17 @@ const {
   getStoredStaticPageByPath,
   invalidateStaticPagesCache
 } = require('./seoStaticPagesService');
+const { BUSINESS_NAP, DELIVERY_POLICY } = require('../constants/businessDeliveryPolicy');
 
-const SITE_URL = 'https://sbflorist.in';
-const BRAND_NAME = 'Spring Blossoms Florist';
-const PHONE_NUMBER = '+919949683222';
+const SITE_URL = BUSINESS_NAP.website;
+const BRAND_NAME = BUSINESS_NAP.name;
+const PHONE_NUMBER = BUSINESS_NAP.phoneE164;
 const STUDIO_ADDRESS = {
-  streetAddress: 'Pillar Number 32, Najam Centre, A/B, Door No. 12-2, 786, Rethi Bowli Road, Mehdipatnam',
-  addressLocality: 'Hyderabad',
-  addressRegion: 'Telangana',
-  postalCode: '500006',
-  addressCountry: 'IN'
+  streetAddress: BUSINESS_NAP.streetAddress,
+  addressLocality: BUSINESS_NAP.addressLocality,
+  addressRegion: BUSINESS_NAP.addressRegion,
+  postalCode: BUSINESS_NAP.postalCode,
+  addressCountry: BUSINESS_NAP.addressCountry
 };
 
 // Escape XML special characters
@@ -2035,7 +2036,7 @@ const renderCrawlerHtml = async (reqPath) => {
                   const rawDesc = product.description ? String(product.description).replace(/<[^>]+>/g, ' ').replace(/\*([^*\n]+)\*/g, '$1').replace(/\s+/g, ' ').trim() : '';
                   const studioNote = productIntent.isPlant
                     ? `${product.title} is hand-selected and potted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with hand-delivery across Hyderabad & Secunderabad for orders placed before 6:00 PM IST.`
-                    : `${product.title} is handcrafted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with a complimentary printed message card and same-day (order before 6:00 PM IST) or midnight (11:00 PM – 11:59 PM IST) delivery across Hyderabad & Secunderabad.`;
+                    : `${product.title} is handcrafted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with a complimentary printed message card and same-day (order before ${DELIVERY_POLICY.sameDayCutoffTime}) or Midnight Express (${DELIVERY_POLICY.midnightWindow}, order before ${DELIVERY_POLICY.midnightCutoffTime}) delivery across ${DELIVERY_POLICY.serviceAreaLabel}.`;
                   if (rawDesc.length >= 100) return rawDesc;
                   return rawDesc ? `${rawDesc.replace(/\.+$/, '')}. ${studioNote}` : (metaDescription || studioNote);
                 })())}</p>
@@ -2043,9 +2044,9 @@ const renderCrawlerHtml = async (reqPath) => {
                 ${Array.isArray(product.careInstructions) && product.careInstructions.length > 0 ? `<h2 class="text-lg font-bold text-slate-900 mt-4 mb-2">Care Instructions</h2><ul class="list-disc pl-5 space-y-1">${product.careInstructions.slice(0, 6).map(c => `<li>${escapeHtml(String(c))}</li>`).join('')}</ul>` : ''}
               </div>
               <div class="delivery-perks p-4 bg-rose-50 rounded-lg text-sm text-slate-800 mb-6">
-                <p><strong>✓ ${productIntent.isPlant ? 'Same-Day Live Plant Delivery Available:' : 'Same-Day Flower Delivery Available:'}</strong> Order before 6:00 PM for doorstep delivery today across Hyderabad &amp; Secunderabad.</p>
-                <p><strong>✓ Midnight Delivery Slot:</strong> Deliver between 11:00 PM - 11:59 PM to surprise your loved ones right on their special day.</p>
-                <p><strong>✓ Free Delivery:</strong> Available on first order &amp; all orders ₹999+.</p>
+                <p><strong>✓ ${productIntent.isPlant ? 'Same-Day Live Plant Delivery Available:' : 'Same-Day Flower Delivery Available:'}</strong> Order before ${DELIVERY_POLICY.sameDayCutoffTime} for doorstep delivery today across ${DELIVERY_POLICY.serviceAreaLabel}.</p>
+                <p><strong>✓ Midnight Express Delivery:</strong> ${DELIVERY_POLICY.midnightWindow} (order before ${DELIVERY_POLICY.midnightCutoffTime}) — ₹${DELIVERY_POLICY.midnightFeeInr}.</p>
+                <p><strong>✓ Free First-Order Delivery:</strong> Free delivery on your 1st order; standard &amp; fixed-time slots are ₹${DELIVERY_POLICY.standardAndFixedFeeInr}.</p>
               </div>
               <div class="store-contact text-sm text-slate-600">
                 <p>Curated with love by <strong>Spring Blossoms Florist</strong>, Mehdipatnam Studio, Hyderabad.</p>
@@ -2162,6 +2163,122 @@ const renderCrawlerHtml = async (reqPath) => {
         </section>
       </div>
     `;
+  }
+
+  // ── 3.1. LOCALITY FLOWER & CAKE DELIVERY PAGES (18 Flower + 14 Cake) ──
+  else if (
+    /^\/flower-delivery-[a-z0-9-]+$/.test(cleanPath) ||
+    cleanPath === '/cake-delivery-hyderabad' ||
+    cleanPath === '/cake-delivery-secunderabad' ||
+    /^\/local\/cake-delivery-[a-z0-9-]+$/.test(cleanPath)
+  ) {
+    const LOCALITY_SSR_META = {
+      'mehdipatnam': { name: 'Mehdipatnam', city: 'Hyderabad', pins: ['500006', '500028', '500057'], note: 'Direct dispatch from our physical studio on Rethi Bowli Road, Pillar Number 32, Mehdipatnam.' },
+      'banjara-hills': { name: 'Banjara Hills', city: 'Hyderabad', pins: ['500034'], note: 'Luxury rose bouquets, orchids, glass vases, and cakes across Roads 1–14 and hospital corridors.' },
+      'jubilee-hills': { name: 'Jubilee Hills', city: 'Hyderabad', pins: ['500033'], note: 'Couture floral arrangements, grand baskets, and midnight celebration cakes across Jubilee Hills.' },
+      'gachibowli': { name: 'Gachibowli', city: 'Hyderabad', pins: ['500046'], note: 'Same-day & midnight delivery to Gachibowli gated communities, Telecom Nagar, and HCU campus.' },
+      'hitech-city': { name: 'HITEC City', city: 'Hyderabad', pins: ['500081'], note: 'Corporate bouquets, desk plants, and birthday combos across Cyber Towers, Mindspace, and IT parks.' },
+      'hitec-city': { name: 'HITEC City', city: 'Hyderabad', pins: ['500081'], note: 'Fresh celebration cakes and flower combos across Cyber Towers, Mindspace, and HITEC City offices.' },
+      'madhapur': { name: 'Madhapur', city: 'Hyderabad', pins: ['500081'], note: 'Fresh bouquets, roses, and celebration cakes across Ayyappa Society, Kavuri Hills, and Inorbit corridor.' },
+      'kondapur': { name: 'Kondapur', city: 'Hyderabad', pins: ['500084'], note: 'Gated-society bouquets, indoor plants, and birthday cakes across Kondapur, Whitefields, and Kothaguda.' },
+      'manikonda': { name: 'Manikonda', city: 'Hyderabad', pins: ['500089', '500104'], note: 'Handcrafted bouquets, housewarming plants, and cakes across Lanco Hills, Chitrapuri Colony, and Alkapoor.' },
+      'narsingi': { name: 'Narsingi', city: 'Hyderabad', pins: ['500089'], note: 'Direct western corridor delivery to Narsingi, Puppalaguda, and Manchirevula residential communities.' },
+      'attapur': { name: 'Attapur', city: 'Hyderabad', pins: ['500048'], note: 'Fast studio-nearby hand-delivery along PVNR Expressway, Hyderguda, and Upperpally.' },
+      'budvel': { name: 'Budvel', city: 'Hyderabad', pins: ['500030'], note: 'Reliable same-day flower and cake delivery across Budvel and Rajendranagar.' },
+      'abids': { name: 'Abids', city: 'Hyderabad', pins: ['500001'], note: 'Heritage central Hyderabad delivery across Abids, Nampally, GPO, and Koti.' },
+      'tolichowki': { name: 'Tolichowki', city: 'Hyderabad', pins: ['500008'], note: 'Quick nearby dispatch across Tolichowki, Seven Tombs Road, and Golconda.' },
+      'malakpet': { name: 'Malakpet', city: 'Hyderabad', pins: ['500036', '500047'], note: 'Same-day flowers, cakes, and gift hampers across Malakpet Colony and Moosarambagh.' },
+      'kukatpally': { name: 'Kukatpally', city: 'Hyderabad', pins: ['500072', '500085'], note: 'Birthday bouquets, rose wraps, and celebration cakes across KPHB, JNTU, and Vivekananda Nagar.' },
+      'begumpet': { name: 'Begumpet', city: 'Secunderabad', pins: ['500016'], note: 'Executive floral arrangements and cakes across Begumpet, Prakash Nagar, and Greenlands.' },
+      'somajiguda': { name: 'Somajiguda', city: 'Hyderabad', pins: ['500082'], note: 'Corporate bouquets, hospital get-well flowers, and glass vases across Somajiguda and Raj Bhavan Road.' },
+      'sainikpuri': { name: 'Sainikpuri', city: 'Secunderabad', pins: ['500094', '500103'], note: 'Handcrafted bouquets, orchids, and indoor plants across Sainikpuri, Vayupuri, Defence Colony, and Saket.' },
+      'hyderabad': { name: 'Hyderabad', city: 'Telangana', pins: ['500006', '500033', '500034', '500046', '500081', '500084', '500089'], note: 'Fresh celebration cakes and flower-and-cake combos delivered across 94 Hyderabad & Secunderabad PIN codes.' },
+      'secunderabad': { name: 'Secunderabad', city: 'Telangana', pins: ['500003', '500011', '500016', '500062', '500094', '500103'], note: 'Fresh celebration cakes and combos delivered across Secunderabad HO, Begumpet, Bowenpally, Sainikpuri, and ECIL.' }
+    };
+
+    const isCakeLocality = cleanPath.startsWith('/cake-delivery-') || cleanPath.startsWith('/local/cake-delivery-');
+    const rawLocSlug = cleanPath
+      .replace(/^\/local\/cake-delivery-/, '')
+      .replace(/^\/cake-delivery-/, '')
+      .replace(/^\/flower-delivery-/, '');
+    const locInfo = LOCALITY_SSR_META[rawLocSlug];
+
+    if (locInfo) {
+      canonicalUrl = `${SITE_URL}${cleanPath}`;
+      const isGachibowliFlower = !isCakeLocality && rawLocSlug === 'gachibowli';
+      pageTitle = isGachibowliFlower
+        ? 'Florist in Gachibowli | Same-Day Flower Delivery | SBFlorist'
+        : isCakeLocality
+          ? `Cake Delivery in ${locInfo.name}, ${locInfo.city} | Same-Day & Midnight | SBFlorist`
+          : `Flower Delivery in ${locInfo.name}, ${locInfo.city} | Same-Day & Midnight | SBFlorist`;
+      metaDescription = isGachibowliFlower
+        ? 'Order from a trusted florist in Gachibowli, Hyderabad. Fresh rose bouquets, cakes & gift combos with same-day & midnight flower delivery across 500046.'
+        : isCakeLocality
+          ? `Order fresh birthday, anniversary & midnight cakes in ${locInfo.name}, ${locInfo.city} (${locInfo.pins.join(', ')}). Same-day before ${DELIVERY_POLICY.sameDayCutoffTime} & Midnight Express (${DELIVERY_POLICY.midnightWindow}).`
+          : `Order fresh flower bouquets, Dutch roses, cakes & indoor plants in ${locInfo.name}, ${locInfo.city} (${locInfo.pins.join(', ')}). Same-day before ${DELIVERY_POLICY.sameDayCutoffTime} & Midnight Express by SBFlorist.`;
+
+      const locH1 = isGachibowliFlower
+        ? 'Florist in Gachibowli — Online Flower Delivery'
+        : isCakeLocality
+          ? `Cake Delivery in ${locInfo.name}, ${locInfo.city}`
+          : `Flower Delivery in ${locInfo.name}, ${locInfo.city}`;
+
+      structuredData.push(
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: pageTitle,
+          description: metaDescription,
+          url: canonicalUrl,
+          inLanguage: 'en-IN',
+          publisher: { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: BRAND_NAME, url: `${SITE_URL}/` }
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: isCakeLocality ? 'Cakes' : 'Hyderabad Flower Delivery', item: isCakeLocality ? `${SITE_URL}/cakes` : `${SITE_URL}/flower-delivery-hyderabad` },
+            { '@type': 'ListItem', position: 3, name: locH1, item: canonicalUrl }
+          ]
+        }
+      );
+
+      bodyContent = `
+        <div class="sbf-crawler-shell p-6 max-w-5xl mx-auto">
+          <nav aria-label="Breadcrumb" class="text-sm mb-4">
+            <a href="/">Home</a> &gt; <a href="${isCakeLocality ? '/cakes' : '/flower-delivery-hyderabad'}">${isCakeLocality ? 'Cakes' : 'Hyderabad Delivery'}</a> &gt; <span>${escapeHtml(locH1)}</span>
+          </nav>
+          <header class="mb-8">
+            <h1 class="text-3xl font-extrabold text-slate-900 mb-3">${escapeHtml(locH1)}</h1>
+            <p class="text-lg text-slate-700 leading-relaxed">${escapeHtml(locInfo.note)}</p>
+            <p class="text-sm text-slate-600 mt-2">Verified Serviceable PIN Codes: <strong>${escapeHtml(locInfo.pins.join(', '))}</strong></p>
+          </header>
+          <section class="mb-8">
+            <h2 class="text-2xl font-bold text-slate-800 mb-3">Delivery Slots &amp; Pricing for ${escapeHtml(locInfo.name)}</h2>
+            <ul class="list-disc pl-6 space-y-2 text-slate-700">
+              <li><strong>Same-Day Standard (${DELIVERY_POLICY.standardWindow}):</strong> Order before ${DELIVERY_POLICY.sameDayCutoffTime} — ₹${DELIVERY_POLICY.standardAndFixedFeeInr} (free on your 1st order).</li>
+              <li><strong>Fixed-Time Slots:</strong> Morning (9 AM–12 PM), Afternoon (1 PM–4 PM), and Evening (5 PM–8 PM) — ₹${DELIVERY_POLICY.standardAndFixedFeeInr}.</li>
+              <li><strong>Midnight Express (${DELIVERY_POLICY.midnightWindow}):</strong> Order before ${DELIVERY_POLICY.midnightCutoffTime} — ₹${DELIVERY_POLICY.midnightFeeInr}.</li>
+            </ul>
+          </section>
+          <section class="mb-8">
+            <h2 class="text-2xl font-bold text-slate-800 mb-3">Shop Popular Collections</h2>
+            <div class="flex flex-wrap gap-3 text-sm font-semibold">
+              <a href="/flowers">Buy Flowers Online Hyderabad</a>
+              <a href="/shop/flowers">Shop Flower Bouquets Online</a>
+              <a href="/roses">Rose Bouquets</a>
+              <a href="/cakes">Celebration Cakes</a>
+              <a href="/combos">Flower &amp; Cake Combos</a>
+              <a href="/plants">Indoor Plants</a>
+            </div>
+          </section>
+          <footer class="pt-4 border-t border-slate-200 text-sm text-slate-600">
+            <p><strong>${BRAND_NAME}</strong> — ${STUDIO_ADDRESS.streetAddress}, ${STUDIO_ADDRESS.addressLocality}, ${STUDIO_ADDRESS.addressRegion} ${STUDIO_ADDRESS.postalCode} | Phone: <a href="tel:${PHONE_NUMBER}">${BUSINESS_NAP.phoneDisplay}</a></p>
+          </footer>
+        </div>
+      `;
+    }
   }
 
   // ── 3.5. DEDICATED FAQ PAGE ────────────────────────────────────────
@@ -3247,10 +3364,18 @@ const renderCrawlerHtml = async (reqPath) => {
   }
 
   // Apply saved SEO override (from /api/seo/admin/static-pages) for any built-in or custom static page
+  // Guard /shop/flowers against legacy DB overrides that collide with /flowers's "Buy Flowers Online Hyderabad" primary keyword
   let customRobotsDirective = '';
   if (storedStaticOverride && storedStaticOverride.isPublished !== false) {
-    if (storedStaticOverride.seoTitle) pageTitle = storedStaticOverride.seoTitle;
-    if (storedStaticOverride.metaDescription) metaDescription = storedStaticOverride.metaDescription;
+    const isConflictingShopFlowersOverride =
+      cleanPath === '/shop/flowers' &&
+      /buy flowers online hyderabad/i.test(String(storedStaticOverride.seoTitle || ''));
+    if (storedStaticOverride.seoTitle && !isConflictingShopFlowersOverride) {
+      pageTitle = storedStaticOverride.seoTitle;
+    }
+    if (storedStaticOverride.metaDescription && !isConflictingShopFlowersOverride) {
+      metaDescription = storedStaticOverride.metaDescription;
+    }
     if (storedStaticOverride.canonicalUrl) canonicalUrl = storedStaticOverride.canonicalUrl;
     if (storedStaticOverride.ogImage) ogImage = storedStaticOverride.ogImage;
     if (storedStaticOverride.noindex) {
