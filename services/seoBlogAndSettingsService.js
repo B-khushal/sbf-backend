@@ -3,6 +3,7 @@
 
 const prisma = require('../config/prisma');
 const { generateProductSeo, slugify } = require('./productSeoGenerator');
+const { fetchGscAnalyticsReport, resolveGscConfig } = require('./gscService');
 
 const GLOBAL_SEO_SETTING_KEY = 'seo_global_settings';
 const BLOG_POSTS_SETTING_KEY = 'seo_blogs';
@@ -1413,13 +1414,88 @@ const runComprehensiveSeoAudit = async () => {
     .filter((c) => !c.metaTitle || !c.metaDescription)
     .map((c) => ({ id: c.id, name: c.name, slug: c.slug, missingTitle: !c.metaTitle, missingDesc: !c.metaDescription }));
 
+  // Detect duplicate primary keywords across products & check internal blog links for broken paths
+  const focusKeywordMap = new Map();
+  for (const prod of products) {
+    const existing = prod.seoSettings && typeof prod.seoSettings === 'object' ? prod.seoSettings : {};
+    const catName = prod.categories?.[0]?.category?.name || 'Flowers';
+    const generated = generateProductSeo({ ...prod, category: catName }, existing);
+    const fk = String(existing.focusKeyword || generated.focusKeyword || '').trim().toLowerCase();
+    if (fk) {
+      if (!focusKeywordMap.has(fk)) focusKeywordMap.set(fk, []);
+      focusKeywordMap.get(fk).push({ id: prod.id, name: prod.name, url: `/product/${prod.id}` });
+    }
+  }
+  const duplicateKeywords = [];
+  for (const [keyword, items] of focusKeywordMap.entries()) {
+    if (items.length > 1) {
+      duplicateKeywords.push({ keyword, count: items.length, items });
+    }
+  }
+
+  const brokenInternalLinks = [];
+  for (const blog of blogs) {
+    const rels = Array.isArray(blog.relatedCategories) ? blog.relatedCategories : [];
+    for (const rel of rels) {
+      const href = String(rel?.url || '').trim();
+      if (!href || (!href.startsWith('/') && !href.startsWith('https://sbflorist.in/'))) {
+        brokenInternalLinks.push({ source: `/blog/${blog.slug}`, href: href || '(empty)', reason: 'Malformed or non-canonical internal link' });
+      }
+    }
+  }
+
+  // Reviewable prioritized SEO recommendations (never auto-overwrites well-performing content)
+  const recommendations = [];
+  if (missingTitles.length > 0) {
+    recommendations.push({
+      priority: 'high',
+      area: 'Product Metadata',
+      message: `${missingTitles.length} active products rely on auto-generated fallback titles instead of reviewed database SEO titles.`,
+      action: 'Review and publish custom product SEO titles in Admin → SEO Management.'
+    });
+  }
+  if (duplicateTitles.length > 0) {
+    recommendations.push({
+      priority: 'high',
+      area: 'Duplicate Titles',
+      message: `${duplicateTitles.length} duplicate product title groups detected.`,
+      action: 'Differentiate titles with stem count, color, or format (bouquet/basket/vase).'
+    });
+  }
+  if (duplicateKeywords.length > 0) {
+    recommendations.push({
+      priority: 'medium',
+      area: 'Keyword Cannibalization',
+      message: `${duplicateKeywords.length} primary keyword overlaps detected across products.`,
+      action: 'Assign distinct focus keywords per product in the Keyword Mapping tab.'
+    });
+  }
+  if (thinContentProducts.length > 0) {
+    recommendations.push({
+      priority: 'medium',
+      area: 'Thin Content',
+      message: `${thinContentProducts.length} products have fewer than 25 words of description.`,
+      action: 'Expand descriptions with stem varieties, wrapping style, and Hyderabad gifting uses.'
+    });
+  }
+  if (missingAltTexts.length > 0) {
+    recommendations.push({
+      priority: 'medium',
+      area: 'Image SEO',
+      message: `${missingAltTexts.length} product images lack descriptive alt attributes in DB.`,
+      action: 'Add accurate flower-and-occasion alt text without keyword stuffing.'
+    });
+  }
+
   const avgProductScore = products.length > 0 ? Math.round(totalProductScore / products.length) : 100;
 
   // Compute overall technical & content health score
   let healthScore = avgProductScore;
   if (duplicateTitles.length > 0) healthScore -= Math.min(10, duplicateTitles.length * 2);
   if (duplicateDescriptions.length > 0) healthScore -= Math.min(10, duplicateDescriptions.length * 2);
+  if (duplicateKeywords.length > 0) healthScore -= Math.min(6, duplicateKeywords.length);
   if (missingAltTexts.length > 0) healthScore -= Math.min(8, Math.ceil(missingAltTexts.length / 10));
+  if (brokenInternalLinks.length > 0) healthScore -= Math.min(6, brokenInternalLinks.length * 2);
   healthScore = Math.max(0, Math.min(100, healthScore));
 
   return {
@@ -1434,21 +1510,27 @@ const runComprehensiveSeoAudit = async () => {
       storedDescriptionsCount: products.length - missingDescriptions.length,
       duplicateTitlesCount: duplicateTitles.length,
       duplicateDescriptionsCount: duplicateDescriptions.length,
+      duplicateKeywordsCount: duplicateKeywords.length,
       missingAltCount: missingAltTexts.length,
       thinContentCount: thinContentProducts.length,
+      brokenInternalLinksCount: brokenInternalLinks.length,
       unoptimizedCategoriesCount: unoptimizedCategories.length,
       sitemapEnabled: Boolean(globalSettings.enableAutoSitemap),
       schemaEnabled: Boolean(globalSettings.enableSchemaMarkup),
       gscConfigured: Boolean(globalSettings.googleSearchConsoleVerification),
+      gscApiConfigured: resolveGscConfig().configured,
       ga4Configured: Boolean(globalSettings.googleAnalyticsId)
     },
+    recommendations,
     issues: {
       duplicateTitles: duplicateTitles.slice(0, 25),
       duplicateDescriptions: duplicateDescriptions.slice(0, 25),
+      duplicateKeywords: duplicateKeywords.slice(0, 25),
       missingTitles: missingTitles.slice(0, 30),
       missingDescriptions: missingDescriptions.slice(0, 30),
       missingAltTexts: missingAltTexts.slice(0, 30),
       thinContentProducts: thinContentProducts.slice(0, 30),
+      brokenInternalLinks: brokenInternalLinks.slice(0, 25),
       unoptimizedCategories: unoptimizedCategories.slice(0, 30),
       suboptimalTitleLength: suboptimalTitleLength.slice(0, 25),
       suboptimalDescLength: suboptimalDescLength.slice(0, 25)
@@ -2153,7 +2235,7 @@ const syncKeywordMappingsFromCatalog = async (existingMappings = []) => {
     }
   }
 
-  // 3. Sync Active Categories & Occasions not already covered
+  // 3. Sync Active Categories, Occasions, Localities & ALL Visible Approved Products
   const [categories, occasions, products] = await Promise.all([
     prisma.category.findMany({ where: { isActive: true }, select: { id: true, name: true, slug: true, categoryUrl: true, metaTitle: true } }),
     prisma.occasion.findMany({ where: { isActive: true }, select: { id: true, name: true, slug: true, metaTitle: true } }),
@@ -2163,15 +2245,103 @@ const syncKeywordMappingsFromCatalog = async (existingMappings = []) => {
         id: true,
         name: true,
         slug: true,
+        description: true,
+        shortDescription: true,
+        price: true,
         isFeatured: true,
         isBestseller: true,
         seoSettings: true,
         categories: { include: { category: { select: { name: true } } } }
       },
-      orderBy: [{ isBestseller: 'desc' }, { isFeatured: 'desc' }, { updatedAt: 'desc' }],
-      take: 40
+      orderBy: [{ isBestseller: 'desc' }, { isFeatured: 'desc' }, { updatedAt: 'desc' }]
     })
   ]);
+
+  // 3a. Sync Verified Locality Flower & Cake Delivery Pages
+  const localityKeywordSeeds = [
+    { slug: 'mehdipatnam', name: 'Mehdipatnam', city: 'Hyderabad', pins: '500006, 500028', hasCake: true },
+    { slug: 'gachibowli', name: 'Gachibowli', city: 'Hyderabad', pins: '500046', hasCake: true },
+    { slug: 'jubilee-hills', name: 'Jubilee Hills', city: 'Hyderabad', pins: '500033', hasCake: true },
+    { slug: 'banjara-hills', name: 'Banjara Hills', city: 'Hyderabad', pins: '500034', hasCake: true },
+    { slug: 'madhapur', name: 'Madhapur', city: 'Hyderabad', pins: '500081', hasCake: true },
+    { slug: 'hitech-city', name: 'HITEC City', city: 'Hyderabad', pins: '500081', hasCake: true, cakeSlug: 'hitec-city' },
+    { slug: 'kondapur', name: 'Kondapur', city: 'Hyderabad', pins: '500084', hasCake: true },
+    { slug: 'manikonda', name: 'Manikonda', city: 'Hyderabad', pins: '500089, 500104', hasCake: true },
+    { slug: 'narsingi', name: 'Narsingi', city: 'Hyderabad', pins: '500089', hasCake: true },
+    { slug: 'attapur', name: 'Attapur', city: 'Hyderabad', pins: '500048', hasCake: true },
+    { slug: 'budvel', name: 'Budvel', city: 'Hyderabad', pins: '500030', hasCake: false },
+    { slug: 'abids', name: 'Abids', city: 'Hyderabad', pins: '500001', hasCake: true },
+    { slug: 'tolichowki', name: 'Tolichowki', city: 'Hyderabad', pins: '500008', hasCake: false },
+    { slug: 'malakpet', name: 'Malakpet', city: 'Hyderabad', pins: '500036, 500047', hasCake: false },
+    { slug: 'kukatpally', name: 'Kukatpally', city: 'Hyderabad', pins: '500072, 500085', hasCake: true },
+    { slug: 'begumpet', name: 'Begumpet', city: 'Secunderabad', pins: '500016', hasCake: false },
+    { slug: 'somajiguda', name: 'Somajiguda', city: 'Hyderabad', pins: '500082', hasCake: false },
+    { slug: 'sainikpuri', name: 'Sainikpuri', city: 'Secunderabad', pins: '500094, 500103', hasCake: false }
+  ];
+
+  for (const loc of localityKeywordSeeds) {
+    const flowerUrl = `/flower-delivery-${loc.slug}`;
+    if (!byUrl.has(flowerUrl)) {
+      byUrl.set(
+        flowerUrl,
+        normalizeKeywordMappingRecord({
+          id: `kw-loc-flower-${loc.slug}`,
+          pageUrl: flowerUrl,
+          pageType: 'Locality',
+          pageTitle: `Flower Delivery in ${loc.name}, ${loc.city} | Same-Day & Midnight | SBFlorist`,
+          primaryKeyword: `flower delivery in ${loc.name.toLowerCase()}`,
+          secondaryKeywords: [
+            `florist in ${loc.name.toLowerCase()}`,
+            `flower shop in ${loc.name.toLowerCase()}`,
+            `online flower delivery ${loc.name.toLowerCase()}`,
+            `bouquet delivery ${loc.name.toLowerCase()}`,
+            `same day flower delivery ${loc.name.toLowerCase()}`,
+            `birthday flowers ${loc.name.toLowerCase()}`,
+            `anniversary flowers ${loc.name.toLowerCase()}`,
+            `rose delivery ${loc.name.toLowerCase()}`,
+            `midnight flower delivery ${loc.name.toLowerCase()}`
+          ],
+          longTailKeywords: [`Send fresh flowers and cake combo to ${loc.name} (${loc.pins})`],
+          searchIntent: 'Local Transactional',
+          targetLocation: `${loc.name}, ${loc.city}`,
+          keywordCluster: `Locality - ${loc.name}`,
+          internalLinksCount: 12,
+          optimizationStatus: 'Optimized'
+        })
+      );
+    }
+    if (loc.hasCake) {
+      const cakeUrl = `/local/cake-delivery-${loc.cakeSlug || loc.slug}`;
+      if (!byUrl.has(cakeUrl)) {
+        byUrl.set(
+          cakeUrl,
+          normalizeKeywordMappingRecord({
+            id: `kw-loc-cake-${loc.slug}`,
+            pageUrl: cakeUrl,
+            pageType: 'Locality Cake',
+            pageTitle: `Cake Delivery in ${loc.name}, ${loc.city} | Birthday & Midnight Cakes | SBFlorist`,
+            primaryKeyword: `cake delivery in ${loc.name.toLowerCase()}`,
+            secondaryKeywords: [
+              `online cake delivery ${loc.name.toLowerCase()}`,
+              `birthday cake delivery ${loc.name.toLowerCase()}`,
+              `midnight cake delivery ${loc.name.toLowerCase()}`,
+              `chocolate cake ${loc.name.toLowerCase()}`,
+              `red velvet cake ${loc.name.toLowerCase()}`,
+              `flower and cake combo ${loc.name.toLowerCase()}`,
+              `anniversary cake ${loc.name.toLowerCase()}`,
+              `same day cake delivery ${loc.name.toLowerCase()}`
+            ],
+            longTailKeywords: [`Order birthday cake and bouquet combo in ${loc.name} (${loc.pins})`],
+            searchIntent: 'Local Transactional',
+            targetLocation: `${loc.name}, ${loc.city}`,
+            keywordCluster: `Locality Cake - ${loc.name}`,
+            internalLinksCount: 10,
+            optimizationStatus: 'Optimized'
+          })
+        );
+      }
+    }
+  }
 
   for (const cat of categories) {
     const rawUrl = cat.categoryUrl || `/shop/${cat.slug}`;
@@ -2185,11 +2355,20 @@ const syncKeywordMappingsFromCatalog = async (existingMappings = []) => {
           pageUrl: url,
           pageType: 'Category',
           pageTitle: cat.metaTitle || `Buy ${cat.name} Online in Hyderabad | Spring Blossoms Florist`,
-          primaryKeyword: `${cat.name} online Hyderabad`,
-          secondaryKeywords: [`Buy ${cat.name} online`, `Fresh ${cat.name} delivery`, `${cat.name} bouquets SBFlorist`],
+          primaryKeyword: `${cat.name.toLowerCase()} delivery in hyderabad`,
+          secondaryKeywords: [
+            `buy ${cat.name.toLowerCase()} online hyderabad`,
+            `fresh ${cat.name.toLowerCase()} hyderabad`,
+            `${cat.name.toLowerCase()} bouquets online`,
+            `same day ${cat.name.toLowerCase()} delivery hyderabad`,
+            `send ${cat.name.toLowerCase()} to hyderabad`,
+            `${cat.name.toLowerCase()} delivery secunderabad`,
+            `online ${cat.name.toLowerCase()} shop hyderabad`,
+            `best ${cat.name.toLowerCase()} florist hyderabad`
+          ],
           longTailKeywords: [`Same day ${cat.name.toLowerCase()} delivery in Hyderabad and Secunderabad`],
           searchIntent: 'Transactional',
-          targetLocation: 'Hyderabad & India',
+          targetLocation: 'Hyderabad & Secunderabad',
           keywordCluster: `Category - ${cat.name}`,
           internalLinksCount: 10,
           optimizationStatus: 'Optimized'
@@ -2208,12 +2387,21 @@ const syncKeywordMappingsFromCatalog = async (existingMappings = []) => {
           id: `kw-occ-${occ.slug}`,
           pageUrl: url,
           pageType: 'Occasion',
-          pageTitle: occ.metaTitle || `${occ.name} Flowers & Gifts Online in Hyderabad | SBFlorist`,
-          primaryKeyword: `${occ.name} flowers online`,
-          secondaryKeywords: [`${occ.name} bouquets Hyderabad`, `Send ${occ.name.toLowerCase()} gifts online`, `${occ.name} flower and cake combo`],
+          pageTitle: occ.metaTitle || `${occ.name} Flowers & Gifts in Hyderabad | SBFlorist`,
+          primaryKeyword: `${occ.name.toLowerCase()} flowers hyderabad`,
+          secondaryKeywords: [
+            `${occ.name.toLowerCase()} bouquets hyderabad`,
+            `send ${occ.name.toLowerCase()} flowers hyderabad`,
+            `${occ.name.toLowerCase()} gifts online hyderabad`,
+            `${occ.name.toLowerCase()} flower and cake combo`,
+            `same day ${occ.name.toLowerCase()} flower delivery`,
+            `${occ.name.toLowerCase()} roses hyderabad`,
+            `midnight ${occ.name.toLowerCase()} flower delivery`,
+            `${occ.name.toLowerCase()} flowers secunderabad`
+          ],
           longTailKeywords: [`Same day and midnight ${occ.name.toLowerCase()} flower delivery in Hyderabad`],
           searchIntent: 'Transactional',
-          targetLocation: 'Hyderabad & India',
+          targetLocation: 'Hyderabad & Secunderabad',
           keywordCluster: `Occasion - ${occ.name}`,
           internalLinksCount: 10,
           optimizationStatus: 'Optimized'
@@ -2223,8 +2411,12 @@ const syncKeywordMappingsFromCatalog = async (existingMappings = []) => {
   }
 
   for (const prod of products) {
-    const url = `/product/${prod.slug}`;
+    const url = `/product/${prod.id}`;
     const key = url.toLowerCase();
+    // Migrate away from legacy slug-based product mapping keys if present
+    if (prod.slug && byUrl.has(`/product/${prod.slug.toLowerCase()}`)) {
+      byUrl.delete(`/product/${prod.slug.toLowerCase()}`);
+    }
     if (!byUrl.has(key)) {
       const seo = prod.seoSettings && typeof prod.seoSettings === 'object' ? prod.seoSettings : {};
       const catName = prod.categories?.[0]?.category?.name || 'Flowers';
@@ -2232,12 +2424,14 @@ const syncKeywordMappingsFromCatalog = async (existingMappings = []) => {
       byUrl.set(
         key,
         normalizeKeywordMappingRecord({
-          id: `kw-prod-${prod.slug}`,
+          id: `kw-prod-${prod.id}`,
           pageUrl: url,
           pageType: 'Product',
           pageTitle: seo.seoTitle || generated.seoTitle,
           primaryKeyword: seo.focusKeyword || generated.focusKeyword || `Buy ${prod.name} Online`,
-          secondaryKeywords: seo.secondaryKeywords || generated.secondaryKeywords || [`${prod.name} Hyderabad`, `Order ${catName} online`],
+          secondaryKeywords: (seo.secondaryKeywords && seo.secondaryKeywords.length >= 4
+            ? seo.secondaryKeywords
+            : generated.secondaryKeywords || [`${prod.name} Hyderabad`, `Order ${catName} online`]).slice(0, 9),
           longTailKeywords: [`Send ${prod.name} with same day delivery in Hyderabad`],
           searchIntent: 'Transactional',
           targetLocation: 'Hyderabad & Secunderabad',
@@ -2787,11 +2981,12 @@ const deleteBacklinkRecord = async (id) => {
 // Category, and Keyword/Backlink tables. Zero fabricated metrics.
 
 const getSeoPerformanceDashboardData = async () => {
-  const [globalSettings, kwData, backlinkData, healthAudit] = await Promise.all([
+  const [globalSettings, kwData, backlinkData, healthAudit, gscAnalytics] = await Promise.all([
     getGlobalSeoSettings(),
     getKeywordMappings(false),
     getBacklinksData(),
-    runComprehensiveSeoAudit()
+    runComprehensiveSeoAudit(),
+    fetchGscAnalyticsReport({ days: 28, saveSnapshot: false })
   ]);
 
   // Query real Order metrics from PostgreSQL
@@ -2936,6 +3131,37 @@ const getSeoPerformanceDashboardData = async () => {
       backlinks: 4,
       siteAge: '2 years 1 month'
     },
+    nationalCompetitors: {
+      dataType: 'Qualitative Market & SERP Strategy Benchmark (Not Measured GSC Data)',
+      competitors: [
+        {
+          domain: 'fnp.com',
+          strengths: ['Massive city + locality franchise footprint', 'Deep occasion & flower-type taxonomy', 'Strong domain authority & branded search'],
+          sbfOpportunity: 'Win hyperlocal Hyderabad trust with authentic Mehdipatnam studio-direct crafting (since 2006), zero aggregator markups, and faster local hand-delivery.'
+        },
+        {
+          domain: 'floweraura.com',
+          strengths: ['Strong flower + cake combo funnels', 'Rich occasion landing pages', 'Midnight & express delivery filters'],
+          sbfOpportunity: 'Capture West Hyderabad IT corridor queries (Gachibowli, Madhapur, HITEC City, Kondapur, Manikonda, Narsingi) with verified PIN-code delivery pages & live local catalog.'
+        },
+        {
+          domain: 'igp.com',
+          strengths: ['High-converting gift hampers & personalized gifting', 'Strong structured data & mobile UX', '30-min/same-day urban gifting messaging'],
+          sbfOpportunity: 'Differentiate with bespoke custom-number/letter rose stands, fresh-cut Dutch blooms, and direct WhatsApp florist styling (+91 99496 83222).'
+        },
+        {
+          domain: 'winni.in',
+          strengths: ['Aggressive city + locality cake & flower delivery URLs', 'Strong budget-friendly combo positioning'],
+          sbfOpportunity: 'Outperform on content originality, genuine Mehdipatnam studio E-E-A-T, clean Google Merchant Center product feeds, and zero doorway-page duplication.'
+        }
+      ],
+      ethicalBacklinkOpportunities: [
+        'Hyderabad local business directories & Google Business Profile consistency (NAP match)',
+        'Hyderabad wedding planners, banquet halls & event blogs editorial features',
+        'IT park corporate gifting & HR vendor listings across HITEC City, Gachibowli & Madhapur',
+        'Local Hyderabad lifestyle & gifting roundups (birthday/anniversary guides)'
+      ]
+    },
     sbfloristLiveReadiness: {
       seoHealthScore: healthAudit.summary.healthScore,
       totalMappedPages: kwData.diagnostics.totalMappedPages,
@@ -2952,12 +3178,14 @@ const getSeoPerformanceDashboardData = async () => {
   return {
     integrations: {
       gscConnected: Boolean(globalSettings.googleSearchConsoleVerification),
+      gscApiConfigured: Boolean(gscAnalytics?.configured),
       gscVerificationMeta: globalSettings.googleSearchConsoleVerification || '',
       ga4Connected: Boolean(globalSettings.googleAnalyticsId),
       ga4MeasurementId: globalSettings.googleAnalyticsId || '',
       sitemapUrl: 'https://sbflorist.in/sitemap.xml',
       robotsUrl: 'https://sbflorist.in/robots.txt'
     },
+    gscAnalytics,
     conversionFunnel: {
       totalSessions,
       organicSessions,

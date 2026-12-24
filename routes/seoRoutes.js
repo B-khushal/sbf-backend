@@ -49,6 +49,8 @@ const {
   saveAdminBacklink,
   removeAdminBacklink,
   getAdminSeoPerformance,
+  getAdminGscAnalytics,
+  captureAdminGscSnapshot,
   getPublicStaticPages,
   getPublicStaticPageByPath,
   getAdminStaticPages,
@@ -379,7 +381,9 @@ router.post('/admin/backlinks', protectSeoAdminOrService, saveAdminBacklink);
 router.put('/admin/backlinks/:id', protectSeoAdminOrService, saveAdminBacklink);
 router.delete('/admin/backlinks/:id', protectSeoAdminOrService, removeAdminBacklink);
 
-// SEO & Conversion Performance Dashboard Route
+// SEO & Conversion Performance Dashboard & Google Search Console API Routes
 router.get('/admin/performance', protectSeoAdminOrService, getAdminSeoPerformance);
+router.get('/admin/gsc-analytics', protectSeoAdminOrService, getAdminGscAnalytics);
+router.post('/admin/gsc-snapshot', protectSeoAdminOrService, captureAdminGscSnapshot);
 
 module.exports = router;

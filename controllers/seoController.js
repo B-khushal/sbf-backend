@@ -13,6 +13,7 @@ const {
   cleanText
 } = require('../services/productSeoGenerator');
 const { invalidateSitemapCache } = require('../services/seoService');
+const { fetchGscAnalyticsReport } = require('../services/gscService');
 const {
   getAllStaticPages,
   getStoredStaticPageByPath,
@@ -1407,6 +1408,34 @@ const getSeoSiteStatus = async (req, res) => {
   }
 };
 
+// @desc    Google Search Console Live Search Analytics & Position Buckets
+// @route   GET /api/seo/admin/gsc-analytics?days=28
+// @access  Private/Admin or SEO Service
+const getAdminGscAnalytics = async (req, res) => {
+  try {
+    const days = Number(req.query.days) || 28;
+    const report = await fetchGscAnalyticsReport({ days, saveSnapshot: false });
+    res.json({ success: true, gsc: report });
+  } catch (error) {
+    console.error('Error fetching GSC analytics:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Capture and Store a Verified GSC Snapshot into Keyword Performance History
+// @route   POST /api/seo/admin/gsc-snapshot
+// @access  Private/Admin or SEO Service
+const captureAdminGscSnapshot = async (req, res) => {
+  try {
+    const days = Number(req.body?.days || req.query.days) || 28;
+    const report = await fetchGscAnalyticsReport({ days, saveSnapshot: true });
+    res.json({ success: true, gsc: report });
+  } catch (error) {
+    console.error('Error capturing GSC snapshot:', error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 module.exports = {
   getSeoOverviewStats,
   getProductsSeoList,
@@ -1438,6 +1467,8 @@ module.exports = {
   saveAdminBacklink,
   removeAdminBacklink,
   getAdminSeoPerformance,
+  getAdminGscAnalytics,
+  captureAdminGscSnapshot,
   getPublicStaticPages,
   getPublicStaticPageByPath,
   getAdminStaticPages,

@@ -279,7 +279,54 @@ const generateProductSeo = (product, existingSeo = null) => {
     secondaryKeywords.push('Online Flower Delivery Hyderabad', 'Fresh Flower Bouquets', 'Best Florist in Hyderabad', 'Same Day Flower Delivery Hyderabad');
   }
 
-  // 3. SEO Title (Target: 45–60 characters)
+  // Enrich product-specific secondary keywords with verified color, format, and occasion attributes (up to 9 secondary / 10 total)
+  const lowerNameAndDesc = `${name} ${cleanText(product.description || product.shortDescription || '')}`.toLowerCase();
+  const colorMatches = [
+    ['red', 'Red'],
+    ['pink', 'Pink'],
+    ['blush', 'Pink'],
+    ['yellow', 'Yellow'],
+    ['white', 'White'],
+    ['ivory', 'White'],
+    ['purple', 'Purple'],
+    ['lavender', 'Lavender'],
+    ['pastel', 'Pastel'],
+  ];
+  const matchedColor = colorMatches.find(([token]) => lowerNameAndDesc.includes(token));
+  if (matchedColor && !intent.isPlant && !intent.isCake) {
+    secondaryKeywords.push(`${matchedColor[1]} ${intent.type} Hyderabad`);
+  }
+  if (lowerNameAndDesc.includes('basket')) secondaryKeywords.push('Flower Basket Delivery Hyderabad');
+  else if (lowerNameAndDesc.includes('vase')) secondaryKeywords.push('Glass Vase Flower Arrangement Hyderabad');
+  else if (lowerNameAndDesc.includes('stand') || lowerNameAndDesc.includes('tower') || lowerNameAndDesc.includes('pyramid')) {
+    secondaryKeywords.push('Grand Floral Stand Delivery Hyderabad');
+  } else if (lowerNameAndDesc.includes('ferrero') || lowerNameAndDesc.includes('chocolate')) {
+    secondaryKeywords.push('Chocolate Bouquet Delivery Hyderabad');
+  }
+  if (intent.isBirthday) secondaryKeywords.push('Birthday Flower Delivery Hyderabad');
+  if (intent.isAnniversary) secondaryKeywords.push('Anniversary Flower Delivery Hyderabad');
+  if (!intent.isPlant) {
+    secondaryKeywords.push('Midnight Flower Delivery Hyderabad', 'Flower Delivery Secunderabad');
+  } else {
+    secondaryKeywords.push('Indoor Plants Delivery Hyderabad', 'Gift Plants Secunderabad');
+  }
+
+  // Deduplicate and cap secondary keywords at 9 (1 primary + up to 9 secondary = 10 total keywords max)
+  const seenKw = new Set([focusKeyword.toLowerCase()]);
+  const dedupedSecondary = [];
+  for (const kw of secondaryKeywords) {
+    const cleanedKw = cleanText(kw);
+    const key = cleanedKw.toLowerCase();
+    if (cleanedKw && !seenKw.has(key)) {
+      seenKw.add(key);
+      dedupedSecondary.push(cleanedKw);
+      if (dedupedSecondary.length >= 9) break;
+    }
+  }
+  secondaryKeywords.length = 0;
+  secondaryKeywords.push(...dedupedSecondary);
+
+  // 3. SEO Title (Target: 45–60 characters; preserve combo cake/item differentiator so combos never collide)
   let seoTitle = intent.isPlant
     ? `Buy ${name} Online | ${intent.type} – SBFlorist`
     : `Buy ${name} Online | Fresh ${intent.type} – SBFlorist`;
@@ -296,8 +343,28 @@ const generateProductSeo = (product, existingSeo = null) => {
     seoTitle = `${name} | SBFlorist`;
   }
   if (seoTitle.length > 60) {
-    const truncatedName = name.slice(0, 60 - ` | SBFlorist`.length - 3) + '...';
-    seoTitle = `${truncatedName} | SBFlorist`;
+    const brandSuffix = ' | SBFlorist';
+    const maxNameLen = 60 - brandSuffix.length;
+    const withMatch = name.match(/^(.+?)\s+with\s+(.+)$/i);
+    if (withMatch) {
+      const leftPart = withMatch[1].replace(/\s*[–-].*$/, '').trim();
+      const rightPart = withMatch[2]
+        .replace(/\bchocolate cake\b/gi, 'Chocolate Cake')
+        .trim();
+      const compactCombo = `${leftPart} & ${rightPart}`;
+      if (compactCombo.length <= maxNameLen) {
+        seoTitle = `${compactCombo}${brandSuffix}`;
+      } else {
+        const rightKeep = rightPart.slice(0, Math.min(rightPart.length, 20)).trim();
+        const leftBudget = Math.max(12, maxNameLen - rightKeep.length - 3);
+        const leftKeep = leftPart.slice(0, leftBudget).replace(/\s+\S*$/, '').trim() || leftPart.slice(0, leftBudget).trim();
+        seoTitle = `${leftKeep} & ${rightKeep}${brandSuffix}`;
+      }
+    } else {
+      const clipped = name.slice(0, maxNameLen);
+      const wordSafe = clipped.replace(/\s+\S*$/, '').trim() || clipped.trim();
+      seoTitle = `${wordSafe}${brandSuffix}`;
+    }
   }
 
   // 4. Meta Description (Target: 130–160 characters)
