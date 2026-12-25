@@ -3,8 +3,144 @@ const pdf = require('html-pdf');
 const fs = require('fs');
 const path = require('path');
 const { getPdfOptions } = require('../utils/pdfHelper');
-const { sendEmail } = require('./emailService');
+const { sendEmail, isRetryableSmtpError, isAuthSmtpError } = require('./emailService');
 const { normalizeEmail } = require('../utils/emailNormalizer');
+
+// Track fallback Gmail accounts that returned permanent auth errors (534/535 WebLoginRequired)
+// so we don't repeatedly hammer locked accounts or pollute error messages.
+const brokenFallbackAccounts = new Set();
+const pendingDeliveryRetryKeys = new Set();
+const DELIVERY_RETRY_DELAYS_MS = [30000, 120000, 300000]; // 30s, 2m, 5m
+
+const sendViaFallbackAccount = async (config, label, emailOptions) => {
+  const user = config?.auth?.user;
+  const pass = config?.auth?.pass;
+  if (!user || !pass) {
+    return { success: false, skipped: true, error: `${label} not configured` };
+  }
+  if (brokenFallbackAccounts.has(user.toLowerCase())) {
+    return { success: false, skipped: true, authError: true, error: `${label} (${user}) skipped due to prior auth failure` };
+  }
+
+  const host = config.host || 'smtp.gmail.com';
+  const portsToTry = [465, 587];
+  let lastErr = null;
+
+  for (const port of portsToTry) {
+    let tempTransport = null;
+    try {
+      tempTransport = nodemailer.createTransport({
+        host,
+        port,
+        secure: port === 465,
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        socketTimeout: 30000,
+        tls: { minVersion: 'TLSv1.2' },
+        auth: { user, pass },
+      });
+
+      const info = await tempTransport.sendMail({
+        from: {
+          name: 'Spring Blossoms Delivery',
+          address: user,
+        },
+        to: emailOptions.to,
+        cc: emailOptions.cc,
+        subject: emailOptions.subject,
+        html: emailOptions.html,
+        text: emailOptions.text,
+        attachments: emailOptions.attachments,
+      });
+
+      return {
+        success: true,
+        messageId: info.messageId || '',
+        response: info.response || `Sent via ${label} (port ${port})`,
+        viaAccount: user,
+      };
+    } catch (err) {
+      lastErr = err;
+      if (isAuthSmtpError(err)) {
+        brokenFallbackAccounts.add(user.toLowerCase());
+        console.error(
+          `[Delivery Confirmation Email Trigger] 🔐 Fallback account ${user} failed Google authentication (${err.responseCode || '534/535'}). ` +
+          `Generate a fresh Gmail App Password for ${user} and set ${label === 'deliveryFallback' ? 'DELIVERY_CONFIRMATION_EMAIL_PASS' : 'ORDER_CONFIRMATION_EMAIL_PASS'} in server env.`
+        );
+        return { success: false, authError: true, error: err.message };
+      }
+      if (!isRetryableSmtpError(err)) {
+        return { success: false, error: err.message };
+      }
+    } finally {
+      if (tempTransport && typeof tempTransport.close === 'function') {
+        try { tempTransport.close(); } catch (_) {}
+      }
+    }
+  }
+
+  return {
+    success: false,
+    retryable: isRetryableSmtpError(lastErr),
+    error: lastErr?.message || `${label} failed`,
+  };
+};
+
+const scheduleDeliveryEmailRetry = (orderNumber, emailOptions, attemptIndex = 0) => {
+  const retryKey = `${orderNumber}:${emailOptions.to}`;
+  if (attemptIndex === 0) {
+    if (pendingDeliveryRetryKeys.has(retryKey) || pendingDeliveryRetryKeys.size >= 50) {
+      return false;
+    }
+    pendingDeliveryRetryKeys.add(retryKey);
+  }
+
+  const delayMs = DELIVERY_RETRY_DELAYS_MS[attemptIndex];
+  if (!delayMs) {
+    pendingDeliveryRetryKeys.delete(retryKey);
+    console.error(`[Delivery Email Retry Queue] ❌ Exhausted all background retries for order #${orderNumber} (${emailOptions.to})`);
+    return false;
+  }
+
+  console.warn(
+    `[Delivery Email Retry Queue] ⏳ Scheduling background retry ${attemptIndex + 1}/${DELIVERY_RETRY_DELAYS_MS.length} ` +
+    `for order #${orderNumber} to ${emailOptions.to} in ${Math.round(delayMs / 1000)}s...`
+  );
+
+  const timer = setTimeout(async () => {
+    try {
+      const retryResult = await sendEmail(emailOptions);
+      if (retryResult.success) {
+        pendingDeliveryRetryKeys.delete(retryKey);
+        console.log(
+          `[Delivery Email Retry Queue] ✅ Background retry ${attemptIndex + 1} succeeded for order #${orderNumber} (${emailOptions.to}): ${retryResult.messageId}`
+        );
+        return;
+      }
+
+      if (retryResult.retryable && attemptIndex + 1 < DELIVERY_RETRY_DELAYS_MS.length) {
+        scheduleDeliveryEmailRetry(orderNumber, emailOptions, attemptIndex + 1);
+      } else {
+        pendingDeliveryRetryKeys.delete(retryKey);
+        console.error(
+          `[Delivery Email Retry Queue] ❌ Background retry stopped for order #${orderNumber}: ${retryResult.error}`
+        );
+      }
+    } catch (err) {
+      if (attemptIndex + 1 < DELIVERY_RETRY_DELAYS_MS.length) {
+        scheduleDeliveryEmailRetry(orderNumber, emailOptions, attemptIndex + 1);
+      } else {
+        pendingDeliveryRetryKeys.delete(retryKey);
+      }
+      console.error(`[Delivery Email Retry Queue] ❌ Background retry error for order #${orderNumber}:`, err.message);
+    }
+  }, delayMs);
+
+  if (typeof timer.unref === 'function') {
+    timer.unref();
+  }
+  return true;
+};
 
 // Initialize email service
 let emailTransporter = null;
@@ -1839,31 +1975,21 @@ const sendDeliveryConfirmationWithInvoice = async (orderData) => {
 
     let result = await sendEmail(emailOptions);
 
-    // Fallback to dedicated delivery confirmation SMTP transporter if primary SMTP failed
+    // Fallback chain if primary SMTP failed (skipping accounts previously flagged with 534/535 auth lockout)
     if (!result.success) {
-      console.warn(
-        `[Delivery Confirmation Email Trigger] ⚠️ Primary sendEmail failed (${result.error}). Retrying via dedicated deliveryConfirmationTransporter...`
-      );
-      try {
-        const fallbackTransporter = deliveryConfirmationTransporter || initDeliveryConfirmationEmailService();
-        if (fallbackTransporter) {
-          const fallbackMail = {
-            from: {
-              name: 'Spring Blossoms Delivery',
-              address: DELIVERY_CONFIRMATION_EMAIL_CONFIG.auth.user,
-            },
-            to: emailOptions.to,
-            cc: emailOptions.cc,
-            subject: emailOptions.subject,
-            html: emailOptions.html,
-            text: emailOptions.text,
-            attachments: emailOptions.attachments,
-          };
-          const fallbackInfo = await fallbackTransporter.sendMail(fallbackMail);
+      const primaryUser = (process.env.SMTP_USER || '2006sbf@gmail.com').toLowerCase();
+      const fallbackCandidates = [
+        { label: 'deliveryFallback', config: DELIVERY_CONFIRMATION_EMAIL_CONFIG },
+        { label: 'orderFallback', config: ORDER_CONFIRMATION_EMAIL_CONFIG },
+      ].filter((c) => c.config?.auth?.user && c.config.auth.user.toLowerCase() !== primaryUser);
+
+      for (const candidate of fallbackCandidates) {
+        const fbResult = await sendViaFallbackAccount(candidate.config, candidate.label, emailOptions);
+        if (fbResult.success) {
           result = {
             success: true,
-            messageId: fallbackInfo.messageId || '',
-            response: fallbackInfo.response || 'Sent via dedicated delivery transporter',
+            messageId: fbResult.messageId,
+            response: fbResult.response,
           };
           try {
             const EmailLog = require('../models/EmailLog');
@@ -1875,20 +2001,29 @@ const sendDeliveryConfirmationWithInvoice = async (orderData) => {
               metadata: {
                 messageId: result.messageId,
                 cc: emailOptions.cc,
-                viaFallback: true,
+                viaFallback: candidate.label,
+                viaAccount: fbResult.viaAccount,
                 hasAttachments: Boolean(emailOptions.attachments && emailOptions.attachments.length),
               },
             });
           } catch (logErr) {
             console.warn('Non-blocking fallback EmailLog error:', logErr.message);
           }
+          break;
         }
-      } catch (fallbackErr) {
-        console.error(
-          '[Delivery Confirmation Email Trigger] ❌ Dedicated deliveryConfirmationTransporter fallback also failed:',
-          fallbackErr.message
-        );
-        result = { success: false, error: `${result.error}; Fallback: ${fallbackErr.message}` };
+      }
+    }
+
+    let queuedForRetry = false;
+    if (!result.success && result.retryable) {
+      queuedForRetry = scheduleDeliveryEmailRetry(order.orderNumber, emailOptions, 0);
+      if (queuedForRetry) {
+        result = {
+          success: false,
+          queuedForRetry: true,
+          retryable: true,
+          error: 'Gmail SMTP is temporarily busy (421-4.4.5). Delivery email has been queued for automatic background retry.',
+        };
       }
     }
 
@@ -1898,12 +2033,15 @@ const sendDeliveryConfirmationWithInvoice = async (orderData) => {
       } else {
         console.log('✅ Delivery confirmation email sent successfully (fallback, without PDF invoice):', result.messageId);
       }
+    } else if (queuedForRetry) {
+      console.warn('⏳ Delivery confirmation email queued for background retry:', result.error);
     } else {
       console.error('❌ Failed to send delivery confirmation email:', result.error);
     }
 
     return {
       ...result,
+      queuedForRetry,
       recipient: customer.email,
       hasAttachment: Boolean(pdfBuffer),
     };

@@ -1072,6 +1072,7 @@ const updateOrderToDelivered = async (req, res) => {
           if (emailResult && emailResult.success) {
             emailNotification.sent = true;
           } else {
+            emailNotification.queuedForRetry = Boolean(emailResult?.queuedForRetry);
             emailNotification.error = emailResult?.error || 'Failed to send delivery confirmation email';
           }
         } else {
@@ -1766,6 +1767,7 @@ const updateOrderStatus = async (req, res) => {
             emailNotification.sent = true;
             console.log(`[Order Controller] ✅ Delivery confirmation email with invoice sent successfully to: ${customerEmail}`);
           } else {
+            emailNotification.queuedForRetry = Boolean(emailResult?.queuedForRetry);
             emailNotification.error = emailResult?.error || 'Failed to send delivery confirmation email';
             console.error(`[Order Controller] ❌ Failed to send delivery confirmation email:`, emailNotification.error);
           }

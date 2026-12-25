@@ -731,6 +731,7 @@ exports.forceCompleteAssignment = async (req, res) => {
           items: order.items || []
         });
         emailNotification.sent = Boolean(emailResult?.success);
+        emailNotification.queuedForRetry = Boolean(emailResult?.queuedForRetry);
         emailNotification.recipient = emailResult?.recipient || customerEmail;
         emailNotification.error = emailResult?.success ? null : (emailResult?.error || 'Failed to send delivery email');
       } catch (invoiceErr) {
