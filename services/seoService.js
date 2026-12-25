@@ -3056,7 +3056,7 @@ const renderCrawlerHtml = async (reqPath) => {
   // ── 5. DEFAULT HOMEPAGE ──────────────────────────────────────────
   if (!bodyContent) {
     pageTitle = 'Florist in Hyderabad | Fresh Flowers & Delivery | SBFlorist';
-    metaDescription = 'Trusted florist in Hyderabad since 2006. Shop fresh flower bouquets, roses, cakes & gift hampers from Spring Blossoms Florist with same-day delivery.';
+    metaDescription = 'Trusted florist in Hyderabad since 2006. Shop fresh flower bouquets, Valentine flowers in Hyderabad, red roses, cakes & gifts with same-day delivery.';
     canonicalUrl = `${SITE_URL}/`;
 
     // Fetch sample featured products for crawlable homepage links
@@ -3105,6 +3105,14 @@ const renderCrawlerHtml = async (reqPath) => {
       {
         question: 'What payment methods are accepted?',
         answer: 'All online payments on sbflorist.in are processed securely via Razorpay with SSL encryption. Accepted payment methods include UPI (Google Pay, PhonePe, Paytm), Visa, Mastercard, and RuPay credit and debit cards, Net Banking, and supported digital wallets.'
+      },
+      {
+        question: 'Do you offer same-day Valentine flower delivery in Hyderabad and Gachibowli?',
+        answer: 'Yes. Spring Blossoms Florist provides same day Valentine flower delivery Hyderabad and Secunderabad customers rely on, including fast dispatch for Valentine flowers in Gachibowli, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, and Kondapur. Place orders before 6:00 PM IST for same-day Valentine flower delivery Hyderabad wide (9:00 AM – 9:00 PM) or before 9:00 PM IST for Midnight Express (11:00 PM – 11:59 PM).'
+      },
+      {
+        question: 'Where can I buy Valentine flowers online and red roses bouquets in Hyderabad?',
+        answer: 'You can buy Valentine flowers online directly from Spring Blossoms Florist (sbflorist.in), handcrafted fresh at our Mehdipatnam studio since July 2006. Choose from Valentine flowers in Hyderabad, classic red roses bouquet Hyderabad arrangements, Valentine bouquets in Hyderabad, and Valentines Day gifts Hyderabad shoppers pair with cakes and chocolates.'
       }
     ];
 
@@ -3286,7 +3294,7 @@ const renderCrawlerHtml = async (reqPath) => {
         <!-- Primary Hero Header -->
         <header class="hero-section mb-12 text-center max-w-4xl mx-auto">
           <h1 class="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 tracking-tight leading-tight mb-4">
-            Flowers, Cakes &amp; Gifts Delivery in Hyderabad
+            Florist in Hyderabad &mdash; Fresh Flowers, Bouquets &amp; Gifts
           </h1>
           <p class="text-lg text-slate-700 leading-relaxed mb-6">
             <strong>Spring Blossoms Florist (SBFlorist)</strong> is a Hyderabad-based florist established in July 2006 at Mehdipatnam, Hyderabad offering fresh flower bouquets, roses, tulips, orchids, celebration cakes, gift hampers, and live indoor and outdoor plants with same-day (order before 6:00 PM IST) and midnight delivery across Hyderabad and Secunderabad.
@@ -3331,6 +3339,38 @@ const renderCrawlerHtml = async (reqPath) => {
             `).join('')}
           </div>
         </section>` : ''}
+
+        <!-- Section 2.5: Valentine's Day Flowers, Roses & Gifts in Hyderabad -->
+        <section class="valentine-local-seo mb-12 p-6 bg-rose-50 rounded-2xl border border-rose-200">
+          <h2 class="text-2xl font-bold text-slate-900 mb-3">Valentine Flowers in Hyderabad &mdash; Fresh Roses, Bouquets &amp; Gifts</h2>
+          <p class="text-slate-700 text-sm leading-relaxed mb-4">
+            Celebrate love with handcrafted <strong>Valentine bouquets in Hyderabad</strong> arranged fresh at our Mehdipatnam studio. Whether you want to <a href="/valentine-special" class="text-rose-700 font-semibold">buy Valentine flowers online</a> for a signature <strong>red roses bouquet Hyderabad</strong> loves, premium long-stem <strong>Valentine roses in Hyderabad</strong>, or thoughtful <strong>Valentines Day gifts Hyderabad</strong> shoppers pair with chocolates and freshly baked cakes, every arrangement is crafted to order.
+          </p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+            <article class="p-4 border border-rose-100 rounded-xl bg-white">
+              <h3 class="font-bold text-slate-900 mb-1">Valentine Roses &amp; Red Roses Bouquet</h3>
+              <p class="text-sm text-slate-600 mb-2">Explore long-stem Dutch <strong>Valentine day flowers Hyderabad</strong> couples choose most—from 12-stem classics to grand 50-stem red rose bouquets and heart-shaped boxes.</p>
+              <a href="/roses" class="text-rose-700 font-semibold text-sm">Shop Red Roses Bouquet Hyderabad</a>
+            </article>
+            <article class="p-4 border border-rose-100 rounded-xl bg-white">
+              <h3 class="font-bold text-slate-900 mb-1">Same-Day &amp; Midnight Valentine Delivery</h3>
+              <p class="text-sm text-slate-600 mb-2">Dependable <strong>Valentine flower delivery Hyderabad</strong> and Secunderabad wide. Order before 6:00 PM IST for <strong>same day Valentine flower delivery Hyderabad</strong> (9 AM &ndash; 9 PM) or Midnight Express.</p>
+              <a href="/valentine-shop" class="text-rose-700 font-semibold text-sm">Explore Valentine&apos;s Gift Shop</a>
+            </article>
+            <article class="p-4 border border-rose-100 rounded-xl bg-white">
+              <h3 class="font-bold text-slate-900 mb-1">Valentine Flowers in Gachibowli &amp; West Hyderabad</h3>
+              <p class="text-sm text-slate-600 mb-2">Dedicated doorstep dispatch for <strong>Valentine flowers in Gachibowli</strong>, HITEC City, Madhapur, Jubilee Hills, Banjara Hills, Kondapur, and Mehdipatnam.</p>
+              <a href="/flower-delivery-gachibowli" class="text-rose-700 font-semibold text-sm">Order Valentine Flowers in Gachibowli</a>
+            </article>
+          </div>
+          <nav aria-label="Valentine Flowers &amp; Gifts Links" class="flex flex-wrap gap-3 text-xs font-semibold">
+            <a href="/valentine-special" class="text-rose-700">Buy Valentine Flowers Online</a>
+            <a href="/occasions/valentines-day" class="text-rose-700">Valentine&apos;s Day Flowers</a>
+            <a href="/valentine-shop" class="text-rose-700">Valentines Day Gifts Hyderabad</a>
+            <a href="/roses" class="text-rose-700">Valentine Roses in Hyderabad</a>
+            <a href="/flower-delivery-gachibowli" class="text-rose-700">Valentine Flowers in Gachibowli</a>
+          </nav>
+        </section>
 
         <!-- Section 3 & 4: Occasions & Delivery Coverage -->
         <section class="delivery-coverage mb-12">
