@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { protect, admin } = require('../middleware/authMiddleware');
 const {
+  getActivePromoCodes,
   getAllPromoCodes,
   getPromoCodeById,
   createPromoCode,
@@ -13,6 +14,9 @@ const {
 } = require('../controllers/promoCodeController');
 
 // Public routes (no authentication required)
+// List currently active public promo codes for Cart & Checkout spotlight
+router.get('/active', getActivePromoCodes);
+
 // Validate promo code during checkout
 router.post('/validate', validatePromoCode);
 

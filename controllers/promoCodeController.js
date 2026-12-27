@@ -1,6 +1,136 @@
 const PromoCode = require('../models/PromoCode');
 const Offer = require('../models/Offer');
 
+const NEW_YEAR_PROMO_PATTERN = /new[\s_-]*year|ny\s*202\d|nye|2027|2026/i;
+
+// Get currently active, valid promo codes for public Cart & Checkout display
+exports.getActivePromoCodes = async (req, res) => {
+  try {
+    const now = new Date();
+    const seen = new Map();
+
+    // 1. Active PromoCode records
+    const validCodes = await PromoCode.findValidCodes();
+    for (const promo of validCodes || []) {
+      const code = String(promo.code || '').trim().toUpperCase();
+      if (!code) continue;
+      if (
+        promo.usageLimit !== null &&
+        promo.usageLimit !== undefined &&
+        Number(promo.usedCount || 0) >= Number(promo.usageLimit)
+      ) {
+        continue;
+      }
+
+      const campaignName = promo.metadata?.campaignName || '';
+      const combinedText = `${code} ${promo.description || ''} ${campaignName}`;
+      const isNewYear = NEW_YEAR_PROMO_PATTERN.test(combinedText);
+
+      seen.set(code, {
+        id: String(promo.id || promo._id || code),
+        code,
+        description: promo.description || (isNewYear ? 'Celebrate New Year with instant savings on fresh flowers, cakes & gifts' : 'Instant discount on your Spring Blossoms Florist order'),
+        discountType: promo.discountType === 'fixed' ? 'fixed' : 'percentage',
+        discountValue: Number(promo.discountValue || 0),
+        minimumOrderAmount: Number(promo.minimumOrderAmount || promo.minOrderAmount || 0),
+        maximumDiscountAmount: promo.maximumDiscountAmount || promo.maxDiscountAmount ? Number(promo.maximumDiscountAmount || promo.maxDiscountAmount) : null,
+        validUntil: promo.validUntil || promo.endDate || null,
+        firstTimeUserOnly: Boolean(promo.firstTimeUserOnly),
+        campaignName: campaignName || (isNewYear ? 'New Year Special' : ''),
+        isNewYear,
+        badge: isNewYear ? 'New Year Special' : (promo.firstTimeUserOnly ? 'First Order Offer' : 'Active Offer'),
+      });
+    }
+
+    // 2. Fallback: Active Offer records with coupon codes (not already in PromoCode)
+    try {
+      const activeOffers = await Offer.find({ isActive: true });
+      for (const offer of activeOffers || []) {
+        const code = String(offer.code || '').trim().toUpperCase();
+        if (!code || seen.has(code)) continue;
+        if (offer.startDate && new Date(offer.startDate) > now) continue;
+        if (offer.endDate && new Date(offer.endDate) < now) continue;
+
+        const discountVal = Number(offer.discountPercent || offer.discountPercentage || 0);
+        if (discountVal <= 0) continue;
+
+        const combinedText = `${code} ${offer.title || ''} ${offer.description || ''} ${offer.theme || ''}`;
+        const isNewYear = NEW_YEAR_PROMO_PATTERN.test(combinedText);
+
+        seen.set(code, {
+          id: String(offer.id || offer._id || code),
+          code,
+          description: offer.description || offer.title || 'Special Offer',
+          discountType: 'percentage',
+          discountValue: discountVal,
+          minimumOrderAmount: 0,
+          maximumDiscountAmount: null,
+          validUntil: offer.endDate || null,
+          firstTimeUserOnly: false,
+          campaignName: offer.title || (isNewYear ? 'New Year Special' : ''),
+          isNewYear,
+          badge: isNewYear ? 'New Year Special' : 'Limited Offer',
+        });
+      }
+    } catch (offerErr) {
+      console.warn('Non-blocking Offer lookup in getActivePromoCodes:', offerErr.message);
+    }
+
+    // 3. Also surface enabled SeasonalCampaign coupon offers (e.g., New Year Special Celebration)
+    try {
+      const SeasonalCampaign = require('../models/SeasonalCampaign');
+      const campaigns = await SeasonalCampaign.find({});
+      for (const camp of campaigns || []) {
+        if (!camp || !(camp.enabled || camp.isActive)) continue;
+        const campOffers = Array.isArray(camp.offers) ? camp.offers : [];
+        for (const o of campOffers) {
+          if (!o || o.enabled === false) continue;
+          const code = String(o.code || '').trim().toUpperCase();
+          if (!code || seen.has(code)) continue;
+          const discountVal = Number(o.discountValue || o.discountPercent || o.value || 0);
+          if (discountVal <= 0) continue;
+          const combinedText = `${code} ${o.title || ''} ${camp.name || ''} ${camp.slug || ''}`;
+          const isNewYear = NEW_YEAR_PROMO_PATTERN.test(combinedText);
+          seen.set(code, {
+            id: String(o.id || o._id || `${camp.slug}_${code}`),
+            code,
+            description: o.description || o.title || camp.name || 'Seasonal Special Offer',
+            discountType: o.type === 'fixed' || o.discountType === 'fixed' ? 'fixed' : 'percentage',
+            discountValue: discountVal,
+            minimumOrderAmount: Number(o.minimumOrderAmount || o.minOrderAmount || 0),
+            maximumDiscountAmount: o.maximumDiscountAmount ? Number(o.maximumDiscountAmount) : null,
+            validUntil: camp.endDate || null,
+            firstTimeUserOnly: false,
+            campaignName: camp.name || (isNewYear ? 'New Year Special' : ''),
+            isNewYear,
+            badge: isNewYear ? 'New Year Special' : (camp.name || 'Festive Offer'),
+          });
+        }
+      }
+    } catch (campErr) {
+      console.warn('Non-blocking SeasonalCampaign lookup in getActivePromoCodes:', campErr.message);
+    }
+
+    const list = Array.from(seen.values()).sort((a, b) => {
+      if (a.isNewYear !== b.isNewYear) return a.isNewYear ? -1 : 1;
+      return b.discountValue - a.discountValue;
+    });
+
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({
+      success: true,
+      data: list,
+    });
+  } catch (error) {
+    console.error('Error fetching active promo codes:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to load active promo codes',
+      data: [],
+    });
+  }
+};
+
 // Get all promo codes (admin only)
 exports.getAllPromoCodes = async (req, res) => {
   try {
