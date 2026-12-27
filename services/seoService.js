@@ -1882,7 +1882,17 @@ const renderCrawlerHtml = async (reqPath) => {
         category: categoryName
       }, existingSeo);
 
-      pageTitle = existingSeo.seoTitle || existingSeo.metaTitle || generatedSeo.seoTitle;
+      const isSympathyProduct = /sympathy|condolence|funeral|tribute|remembrance/i.test(
+        `${categoryName} ${product.title || ''}`
+      );
+      const rawExistingSeoTitle = String(existingSeo.seoTitle || existingSeo.metaTitle || '').trim();
+      const prodTitleWords = String(product.title || '').toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+      const existingTitleMatchesProd = Boolean(
+        rawExistingSeoTitle &&
+          (prodTitleWords.length === 0 ||
+            prodTitleWords.some((w) => rawExistingSeoTitle.toLowerCase().includes(w)))
+      );
+      pageTitle = existingTitleMatchesProd ? rawExistingSeoTitle : generatedSeo.seoTitle;
       metaDescription = existingSeo.metaDescription || existingSeo.seoDescription || generatedSeo.metaDescription;
       canonicalUrl = (existingSeo.isManual && existingSeo.canonicalUrl)
         ? existingSeo.canonicalUrl
@@ -1951,7 +1961,7 @@ const renderCrawlerHtml = async (reqPath) => {
             '@type': 'OfferShippingDetails',
             shippingRate: {
               '@type': 'MonetaryAmount',
-              value: finalPrice >= 999 ? 0 : 150,
+              value: 150,
               currency: 'INR'
             },
             shippingDestination: {
@@ -2044,8 +2054,9 @@ const renderCrawlerHtml = async (reqPath) => {
                 ${Array.isArray(product.careInstructions) && product.careInstructions.length > 0 ? `<h2 class="text-lg font-bold text-slate-900 mt-4 mb-2">Care Instructions</h2><ul class="list-disc pl-5 space-y-1">${product.careInstructions.slice(0, 6).map(c => `<li>${escapeHtml(String(c))}</li>`).join('')}</ul>` : ''}
               </div>
               <div class="delivery-perks p-4 bg-rose-50 rounded-lg text-sm text-slate-800 mb-6">
-                <p><strong>✓ ${productIntent.isPlant ? 'Same-Day Live Plant Delivery Available:' : 'Same-Day Flower Delivery Available:'}</strong> Order before ${DELIVERY_POLICY.sameDayCutoffTime} for doorstep delivery today across ${DELIVERY_POLICY.serviceAreaLabel}.</p>
+                <p><strong>✓ ${productIntent.isPlant ? 'Same-Day Live Plant Delivery Available:' : 'Same-Day Flower Delivery Available:'}</strong> Handcrafted by your trusted <a href="/">florist in Hyderabad</a> — order before ${DELIVERY_POLICY.sameDayCutoffTime} for doorstep delivery across <a href="/flower-delivery-hyderabad">Hyderabad</a>, <a href="/flower-delivery-gachibowli">Gachibowli (florist in Gachibowli)</a>, Jubilee Hills, Banjara Hills, Madhapur, HITEC City &amp; <a href="/flower-delivery-secunderabad">Secunderabad</a>.</p>
                 <p><strong>✓ Midnight Express Delivery:</strong> ${DELIVERY_POLICY.midnightWindow} (order before ${DELIVERY_POLICY.midnightCutoffTime}) — ₹${DELIVERY_POLICY.midnightFeeInr}.</p>
+                ${isSympathyProduct ? '' : '<p><strong>✓ New Year 2027 &amp; Occasion Gifting:</strong> Ideal for <a href="/occasions/new-year">New Year flowers &amp; gifts in Hyderabad</a>, birthdays, anniversaries, and celebrations.</p>'}
                 <p><strong>✓ Free First-Order Delivery:</strong> Free delivery on your 1st order; standard &amp; fixed-time slots are ₹${DELIVERY_POLICY.standardAndFixedFeeInr}.</p>
               </div>
               <div class="store-contact text-sm text-slate-600">
