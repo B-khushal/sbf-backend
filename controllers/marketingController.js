@@ -1,4 +1,10 @@
 const prisma = require('../config/prisma');
+const {
+  extractClientIp,
+  parseUserAgentDetails,
+  classifyTrafficSource,
+} = require('../utils/trafficAttribution');
+const { ensureTrafficClickLogsTable } = require('../services/marketingAnalyticsInit');
 
 // Helper to determine date filter range
 function getDateRange(timeframe, customStart, customEnd) {
@@ -165,8 +171,33 @@ exports.ingestEvents = async (req, res) => {
     }
 
     const userAgent = req.headers['user-agent'] || '';
-    const ipAddress = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '';
+    const ipAddress = extractClientIp(req);
     const bot = isLikelyBot(userAgent);
+    const uaInfo = parseUserAgentDetails(userAgent);
+
+    const firstEventUrl =
+      sessionData.landingUrl ||
+      (events[0] && events[0].url) ||
+      sessionData.landingPage ||
+      '/';
+    const referrer = sessionData.referrer || req.headers['referer'] || '';
+    const attribution = classifyTrafficSource({
+      url: firstEventUrl,
+      referrer,
+      utmSource: sessionData.utmSource,
+      utmMedium: sessionData.utmMedium,
+      utmCampaign: sessionData.utmCampaign,
+      utmTerm: sessionData.utmTerm,
+      utmContent: sessionData.utmContent,
+      gclid: sessionData.gclid,
+      gbraid: sessionData.gbraid,
+      wbraid: sessionData.wbraid,
+      gadSource: sessionData.gadSource,
+      fbclid: sessionData.fbclid,
+      msclkid: sessionData.msclkid,
+      userAgent,
+      fallbackSource: sessionData.trafficSource,
+    });
 
     // Filter out potential sensitive fields and internal portal paths before logging
     const sanitizedEvents = events
@@ -206,12 +237,13 @@ exports.ingestEvents = async (req, res) => {
     }
 
     // 1. Upsert Visitor
-    const device = sessionData.device || 'Desktop';
-    const browser = sessionData.browser || 'Browser';
-    const os = sessionData.os || 'OS';
-    const city = sessionData.city || 'Mumbai';
-    const trafficSource = sessionData.trafficSource || 'Direct';
-    const campaign = sessionData.utmCampaign || null;
+    const device = sessionData.device || uaInfo.device || 'Desktop';
+    const browser = sessionData.browser || uaInfo.browser || 'Unknown';
+    const os = sessionData.os || uaInfo.os || 'Unknown';
+    const city = sessionData.city || 'Hyderabad';
+    const trafficSource = attribution.source || sessionData.trafficSource || 'Direct';
+    const trafficMedium = attribution.medium || sessionData.trafficMedium || 'direct';
+    const campaign = attribution.campaign || sessionData.utmCampaign || null;
 
     await prisma.$executeRawUnsafe(`
       INSERT INTO "analytics_visitors" (
@@ -257,24 +289,28 @@ exports.ingestEvents = async (req, res) => {
     else if (sanitizedEvents.some(e => e.eventType === 'add_to_cart')) activityStage = 'Cart';
     else if (sanitizedEvents.some(e => e.eventType === 'product_view')) activityStage = 'Viewing Product';
 
+    await ensureTrafficClickLogsTable().catch(() => {});
+
     await prisma.$executeRawUnsafe(`
       INSERT INTO "analytics_sessions" (
         "id", "visitorId", "userId", "landingPage", "exitPage", "currentPath",
-        "trafficSource", "trafficMedium", "utmSource", "utmMedium", "utmCampaign",
-        "utmContent", "utmTerm", "device", "browser", "os", "city",
+        "referrer", "trafficSource", "trafficMedium", "utmSource", "utmMedium", "utmCampaign",
+        "utmContent", "utmTerm", "device", "browser", "os", "city", "ipAddress",
         "pageViewsCount", "activityStage", "status", "startedAt", "lastActiveAt"
       )
       VALUES (
-        $1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-        $17, $18, 'Active', NOW(), NOW()
+        $1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
+        $19, $20, 'Active', NOW(), NOW()
       )
       ON CONFLICT ("id") DO UPDATE SET
         "userId" = COALESCE(EXCLUDED."userId", "analytics_sessions"."userId"),
         "exitPage" = EXCLUDED."currentPath",
         "currentPath" = EXCLUDED."currentPath",
+        "ipAddress" = COALESCE(NULLIF("analytics_sessions"."ipAddress", ''), EXCLUDED."ipAddress"),
+        "referrer" = COALESCE(NULLIF("analytics_sessions"."referrer", ''), EXCLUDED."referrer"),
         "lastActiveAt" = NOW(),
         "durationSeconds" = EXTRACT(EPOCH FROM (NOW() - "analytics_sessions"."startedAt"))::INT,
-        "pageViewsCount" = "analytics_sessions"."pageViewsCount" + $17,
+        "pageViewsCount" = "analytics_sessions"."pageViewsCount" + $19,
         "activityStage" = CASE
           WHEN EXCLUDED."activityStage" IN ('Purchased', 'Checkout', 'Cart') THEN EXCLUDED."activityStage"
           ELSE "analytics_sessions"."activityStage"
@@ -286,22 +322,34 @@ exports.ingestEvents = async (req, res) => {
       userId || null,
       sessionData.landingPage || currentPath,
       currentPath,
+      referrer ? String(referrer).slice(0, 512) : null,
       trafficSource,
-      sessionData.trafficMedium || 'none',
+      trafficMedium,
       sessionData.utmSource || null,
       sessionData.utmMedium || null,
-      sessionData.utmCampaign || null,
-      sessionData.utmContent || null,
-      sessionData.utmTerm || null,
+      campaign,
+      attribution.content || sessionData.utmContent || null,
+      attribution.term || sessionData.utmTerm || null,
       device,
       browser,
       os,
       city,
+      ipAddress,
       sanitizedEvents.filter(e => e.eventType === 'page_view').length || 1,
       activityStage
     );
 
-    // 3. Insert Events in batch
+    // 3. Insert Events in batch + log click events with IP & traffic source attribution
+    const CLICK_LOG_EVENTS = new Set([
+      'page_view',
+      'product_view',
+      'category_view',
+      'whatsapp_enquiry',
+      'add_to_cart',
+      'checkout_started',
+      'purchase',
+    ]);
+
     for (const ev of sanitizedEvents) {
       await prisma.$executeRawUnsafe(`
         INSERT INTO "analytics_events" (
@@ -319,6 +367,67 @@ exports.ingestEvents = async (req, res) => {
         ev.productCategory, ev.occasion, ev.searchQuery, ev.cartValue,
         ev.orderId, ev.orderNumber, ev.revenue, ev.metadata, ev.timestamp
       );
+
+      if (!bot && CLICK_LOG_EVENTS.has(ev.eventType)) {
+        const evAttr = classifyTrafficSource({
+          url: ev.url || firstEventUrl,
+          referrer,
+          utmSource: sessionData.utmSource,
+          utmMedium: sessionData.utmMedium,
+          utmCampaign: sessionData.utmCampaign,
+          utmTerm: sessionData.utmTerm,
+          utmContent: sessionData.utmContent,
+          gclid: sessionData.gclid,
+          gbraid: sessionData.gbraid,
+          wbraid: sessionData.wbraid,
+          gadSource: sessionData.gadSource,
+          fbclid: sessionData.fbclid,
+          msclkid: sessionData.msclkid,
+          userAgent,
+          fallbackSource: attribution.source,
+        });
+
+        await prisma.$executeRawUnsafe(`
+          INSERT INTO "traffic_click_logs" (
+            "id", "ipAddress", "visitorId", "sessionId", "userId", "eventType",
+            "channelCategory", "source", "medium", "campaign", "term", "content",
+            "clickIdType", "clickId", "referrer", "referrerHost", "landingPage",
+            "path", "fullUrl", "device", "browser", "os", "isBot", "clickedAt"
+          )
+          VALUES (
+            $1, $2, $3, $4, $5, $6,
+            $7, $8, $9, $10, $11, $12,
+            $13, $14, $15, $16, $17,
+            $18, $19, $20, $21, $22, $23, $24
+          )
+          ON CONFLICT ("id") DO NOTHING;
+        `,
+          `clk_${ev.id}`,
+          ipAddress,
+          ev.visitorId,
+          ev.sessionId,
+          ev.userId,
+          ev.eventType,
+          evAttr.channelCategory,
+          evAttr.source,
+          evAttr.medium,
+          evAttr.campaign,
+          evAttr.term,
+          evAttr.content,
+          evAttr.clickIdType,
+          evAttr.clickId,
+          referrer ? String(referrer).slice(0, 512) : null,
+          evAttr.referrerHost,
+          (sessionData.landingPage || currentPath || '/').slice(0, 512),
+          (ev.path || currentPath || '/').slice(0, 512),
+          (ev.url || firstEventUrl || '').slice(0, 768),
+          device,
+          browser,
+          os,
+          bot,
+          ev.timestamp
+        ).catch(() => {});
+      }
     }
 
     // 4. Cart tracking

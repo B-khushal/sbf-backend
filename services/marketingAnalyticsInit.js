@@ -18,6 +18,57 @@ async function execBatch(statements) {
   }
 }
 
+let trafficClickTableReady = false;
+
+async function ensureTrafficClickLogsTable() {
+  if (trafficClickTableReady) return true;
+
+  await execSingle(`
+    ALTER TABLE "analytics_sessions"
+    ADD COLUMN IF NOT EXISTS "ipAddress" VARCHAR(128);
+  `).catch(() => {});
+
+  await execSingle(`
+    CREATE TABLE IF NOT EXISTS "traffic_click_logs" (
+      "id" VARCHAR(64) PRIMARY KEY,
+      "ipAddress" VARCHAR(128) NOT NULL,
+      "visitorId" VARCHAR(64),
+      "sessionId" VARCHAR(64),
+      "userId" VARCHAR(64),
+      "eventType" VARCHAR(64) NOT NULL DEFAULT 'page_view',
+      "channelCategory" VARCHAR(32) NOT NULL DEFAULT 'Direct',
+      "source" VARCHAR(64) NOT NULL DEFAULT 'Direct',
+      "medium" VARCHAR(64) NOT NULL DEFAULT 'direct',
+      "campaign" VARCHAR(160),
+      "term" VARCHAR(160),
+      "content" VARCHAR(160),
+      "clickIdType" VARCHAR(32),
+      "clickId" VARCHAR(200),
+      "referrer" VARCHAR(512),
+      "referrerHost" VARCHAR(180),
+      "landingPage" VARCHAR(512),
+      "path" VARCHAR(512),
+      "fullUrl" VARCHAR(768),
+      "device" VARCHAR(32) DEFAULT 'Desktop',
+      "browser" VARCHAR(64) DEFAULT 'Unknown',
+      "os" VARCHAR(64) DEFAULT 'Unknown',
+      "isBot" BOOLEAN DEFAULT FALSE,
+      "clickedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+
+  await execBatch([
+    `CREATE INDEX IF NOT EXISTS "idx_traffic_clicks_clickedAt" ON "traffic_click_logs" ("clickedAt")`,
+    `CREATE INDEX IF NOT EXISTS "idx_traffic_clicks_ipAddress" ON "traffic_click_logs" ("ipAddress")`,
+    `CREATE INDEX IF NOT EXISTS "idx_traffic_clicks_channelCategory" ON "traffic_click_logs" ("channelCategory")`,
+    `CREATE INDEX IF NOT EXISTS "idx_traffic_clicks_source" ON "traffic_click_logs" ("source")`,
+    `CREATE INDEX IF NOT EXISTS "idx_traffic_clicks_sessionId" ON "traffic_click_logs" ("sessionId")`
+  ]);
+
+  trafficClickTableReady = true;
+  return true;
+}
+
 async function initMarketingDB() {
   try {
     console.log('📊 Initializing Marketing Intelligence Database Tables in PostgreSQL...');
@@ -410,6 +461,8 @@ async function initMarketingDB() {
       console.log('✅ Created Marketing Team Role.');
     }
 
+    await ensureTrafficClickLogsTable();
+
     console.log('✨ Marketing Intelligence Database Initialization Completed Successfully!');
     return true;
   } catch (error) {
@@ -418,4 +471,4 @@ async function initMarketingDB() {
   }
 }
 
-module.exports = { initMarketingDB };
+module.exports = { initMarketingDB, ensureTrafficClickLogsTable };
