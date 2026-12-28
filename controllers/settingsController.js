@@ -197,6 +197,75 @@ exports.updateHomeSections = async (req, res) => {
   }
 };
 
+const VERIFIED_SOCIAL_LINKS = [
+  { platform: "Instagram", url: "https://www.instagram.com/sbf_india/", enabled: true },
+  { platform: "Facebook", url: "https://www.facebook.com/share/1FLus6zoDB/", enabled: true },
+  { platform: "Pinterest", url: "https://pin.it/1fXdA2YN4", enabled: true },
+];
+
+const ensureVerifiedFooterSettings = async (settings) => {
+  if (!settings || !settings.footerSettings) return;
+  let dirty = false;
+
+  if (settings.footerSettings.contactInfo) {
+    if (settings.footerSettings.contactInfo.email === '2006sbf@gmail.com') {
+      settings.footerSettings.contactInfo.email = 'contact@sbflorist.in';
+      dirty = true;
+    }
+    if (typeof settings.footerSettings.contactInfo.address === 'string' && settings.footerSettings.contactInfo.address.includes('500028')) {
+      settings.footerSettings.contactInfo.address = settings.footerSettings.contactInfo.address.replace(/500028/g, '500006');
+      dirty = true;
+    }
+  }
+
+  const currentLinks = Array.isArray(settings.footerSettings.socialLinks) ? settings.footerSettings.socialLinks : [];
+  const verifiedUrlByPlatform = {
+    instagram: 'https://www.instagram.com/sbf_india/',
+    facebook: 'https://www.facebook.com/share/1FLus6zoDB/',
+    pinterest: 'https://pin.it/1fXdA2YN4',
+  };
+
+  const nextLinks = [];
+  const seen = new Set();
+
+  for (const link of currentLinks) {
+    if (!link || !link.platform) {
+      dirty = true;
+      continue;
+    }
+    const key = String(link.platform).trim().toLowerCase();
+    const rawUrl = String(link.url || '').trim();
+    const isPlaceholder = !rawUrl || rawUrl === '#';
+
+    if (isPlaceholder) {
+      dirty = true;
+      if (verifiedUrlByPlatform[key]) {
+        nextLinks.push({ ...link, url: verifiedUrlByPlatform[key], enabled: true });
+        seen.add(key);
+      }
+      continue;
+    }
+
+    nextLinks.push(link);
+    seen.add(key);
+  }
+
+  for (const def of VERIFIED_SOCIAL_LINKS) {
+    const key = def.platform.toLowerCase();
+    if (!seen.has(key)) {
+      nextLinks.push({ ...def });
+      seen.add(key);
+      dirty = true;
+    }
+  }
+
+  if (dirty) {
+    settings.footerSettings.socialLinks = nextLinks;
+    settings.markModified('footerSettings');
+    await settings.save();
+  }
+};
+
 // Get all settings at once (optimized with in-memory caching and lightweight public payload)
 exports.getAllSettings = async (req, res) => {
   try {
@@ -220,11 +289,7 @@ exports.getAllSettings = async (req, res) => {
     await ensureOccasionsSection(settings);
     await ensureBudgetFriendlySection(settings);
 
-    if (settings && settings.footerSettings && settings.footerSettings.contactInfo && settings.footerSettings.contactInfo.email === '2006sbf@gmail.com') {
-      settings.footerSettings.contactInfo.email = 'contact@sbflorist.in';
-      settings.markModified('footerSettings');
-      await settings.save();
-    }
+    await ensureVerifiedFooterSettings(settings);
 
     const Category = require('../models/Category');
     const dbCategories = await Category.find({ status: 'active' }).sort({ sortOrder: 1, name: 1 });
@@ -610,11 +675,7 @@ exports.getFooterSettings = async (req, res) => {
   try {
     let settings = await Settings.findOne();
     
-    if (settings && settings.footerSettings && settings.footerSettings.contactInfo && settings.footerSettings.contactInfo.email === '2006sbf@gmail.com') {
-      settings.footerSettings.contactInfo.email = 'contact@sbflorist.in';
-      settings.markModified('footerSettings');
-      await settings.save();
-    }
+    await ensureVerifiedFooterSettings(settings);
 
     if (!settings || !settings.footerSettings) {
       // Return default footer settings
@@ -622,9 +683,9 @@ exports.getFooterSettings = async (req, res) => {
         companyName: "Spring Blossoms Florist",
         description: "Curated floral arrangements and botanical gifts for every occasion, crafted with care and delivered with love.",
         socialLinks: [
-          { platform: "Instagram", url: "https://www.instagram.com/sbf_india", enabled: true },
-          { platform: "Facebook", url: "#", enabled: true },
-          { platform: "Twitter", url: "#", enabled: true },
+          { platform: "Instagram", url: "https://www.instagram.com/sbf_india/", enabled: true },
+          { platform: "Facebook", url: "https://www.facebook.com/share/1FLus6zoDB/", enabled: true },
+          { platform: "Pinterest", url: "https://pin.it/1fXdA2YN4", enabled: true },
         ],
         contactInfo: {
           email: "contact@sbflorist.in",

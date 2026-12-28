@@ -253,8 +253,11 @@ const getContactInfo = async (req, res) => {
         sunday: '8:00 AM - 11:00 PM'
       },
       socialMedia: {
-        website: 'www.sbflorist.in',
-        whatsapp: 'https://wa.me/9949683222'
+        website: 'https://sbflorist.in/',
+        whatsapp: 'https://wa.me/9949683222',
+        instagram: 'https://www.instagram.com/sbf_india/',
+        facebook: 'https://www.facebook.com/share/1FLus6zoDB/',
+        pinterest: 'https://pin.it/1fXdA2YN4'
       }
     };
 

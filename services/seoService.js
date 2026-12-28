@@ -3081,6 +3081,8 @@ const renderCrawlerHtml = async (reqPath) => {
 
     const verifiedSameAs = [
       'https://www.instagram.com/sbf_india/',
+      'https://www.facebook.com/share/1FLus6zoDB/',
+      'https://pin.it/1fXdA2YN4',
       'https://www.google.com/maps?cid=8660521669298042697'
     ];
 
