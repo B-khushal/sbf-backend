@@ -1,7 +1,62 @@
 const PromoCode = require('../models/PromoCode');
 const Offer = require('../models/Offer');
+const prisma = require('../config/prisma');
 
 const NEW_YEAR_PROMO_PATTERN = /new[\s_-]*year|ny\s*202\d|nye|2027|2026/i;
+const TEST_PROMO_CODE_PATTERN = /(?:^|[_-])(?:test|dummy|sample)|validtest/i;
+const LEGACY_TEST_PROMO_IDS = [
+  '68582af4ce4a8de25287f3b3', // legacy WELCOME100 (no dates/description)
+  '68582b7fce4a8de25287f406', // legacy BIRTHDAY20 (no dates/description)
+  '6a35492930c584432d3c9ade', // legacy MOTHERS-DAY15 (no dates/description)
+  '68582b49ce4a8de25287f3e7', // legacy MIDNIGHT10 (no dates/description)
+  'promo_1785414049508_mcanm', // VALIDTEST10 (0% test promo)
+];
+
+const isExcludedPublicPromo = (promo) => {
+  if (!promo) return true;
+  const code = String(promo.code || '').trim().toUpperCase();
+  if (!code) return true;
+  const discountValue = Number(promo.discountValue || 0);
+  if (discountValue <= 0) return true;
+  if (TEST_PROMO_CODE_PATTERN.test(code)) return true;
+  // Exclude legacy migrated unconfigured promos (no expiry date and no description)
+  const hasDescription = Boolean(String(promo.description || '').trim());
+  const hasEndDate = Boolean(promo.validUntil || promo.endDate);
+  if (!hasDescription && !hasEndDate) return true;
+  return false;
+};
+
+// Idempotent startup cleanup: deactivate legacy unconfigured & test promo codes in DB
+exports.cleanupLegacyTestPromoCodes = async () => {
+  try {
+    const result = await prisma.promoCode.updateMany({
+      where: {
+        isActive: true,
+        OR: [
+          {
+            id: { in: LEGACY_TEST_PROMO_IDS },
+            OR: [
+              { description: null },
+              { description: '' },
+              { discountValue: { lte: 0 } },
+              { code: { contains: 'TEST', mode: 'insensitive' } },
+            ],
+          },
+          { discountValue: { lte: 0 } },
+          { code: { contains: 'VALIDTEST', mode: 'insensitive' } },
+        ],
+      },
+      data: { isActive: false },
+    });
+    if (result.count > 0) {
+      console.log(`🧹 Deactivated ${result.count} legacy/test promo code(s) in database.`);
+    }
+    return result.count;
+  } catch (err) {
+    console.warn('⚠️ Legacy promo code cleanup skipped:', err.message);
+    return 0;
+  }
+};
 
 // Get currently active, valid promo codes for public Cart & Checkout display
 exports.getActivePromoCodes = async (req, res) => {
@@ -12,8 +67,8 @@ exports.getActivePromoCodes = async (req, res) => {
     // 1. Active PromoCode records
     const validCodes = await PromoCode.findValidCodes();
     for (const promo of validCodes || []) {
+      if (isExcludedPublicPromo(promo)) continue;
       const code = String(promo.code || '').trim().toUpperCase();
-      if (!code) continue;
       if (
         promo.usageLimit !== null &&
         promo.usageLimit !== undefined &&
@@ -597,7 +652,7 @@ exports.validatePromoCode = async (req, res) => {
       }
     }
     
-    if (!promoCode) {
+    if (!promoCode || Number(promoCode.discountValue || 0) <= 0) {
       return res.status(404).json({
         success: false,
         message: 'Invalid promo code'
@@ -673,7 +728,7 @@ exports.applyPromoCode = async (req, res) => {
       isActive: true 
     });
     
-    if (!promoCode) {
+    if (!promoCode || Number(promoCode.discountValue || 0) <= 0) {
       return res.status(404).json({
         success: false,
         message: 'Invalid promo code'

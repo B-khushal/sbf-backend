@@ -320,6 +320,14 @@ const startServer = async () => {
       console.error('⚠️ Delivery settings seeding failed:', deliverySeedErr.message);
     }
 
+    // Deactivate legacy unconfigured / 0%-test promo codes so only real active offers surface
+    try {
+      const { cleanupLegacyTestPromoCodes } = require('./controllers/promoCodeController');
+      await cleanupLegacyTestPromoCodes();
+    } catch (promoCleanErr) {
+      console.warn('⚠️ Promo code cleanup failed:', promoCleanErr.message);
+    }
+
     // Initialize default categories if none exist in Category collection
     try {
       const Category = require('./models/Category');
