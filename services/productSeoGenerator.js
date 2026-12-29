@@ -39,6 +39,11 @@ const detectProductIntent = (product) => {
 
   const isPlantCategory = /(^|\b)(plants?|indoor[- ]plants?|outdoor[- ]plants?|live[- ]plants?|succulents?|garden[- ]plants?|air[- ]purifying|bonsai)(\b|$)/i.test(category);
   const hasPlantAttrs = hasNonEmptyPlantAttributes(product.plantAttributes);
+  const isZZPlant = /\bzz\s*plant\b|zamioculcas/i.test(combined);
+  const isPeperomia = /\bpeperomia\b/i.test(combined);
+  const isFicus = /\bficus\b/i.test(combined);
+  const isGeranium = /\bgeranium\b/i.test(combined);
+  const isHouseplant = /\bhouse\s*plant\b|\bfoliage\b/i.test(combined);
   const isAglaonema = combined.includes('aglaonema') || /\bbirkin\b/i.test(combined);
   const isRedAglaonema = combined.includes('red aglaonema');
   const isBirkin = /\bbirkin\b/i.test(combined);
@@ -51,14 +56,19 @@ const detectProductIntent = (product) => {
   const isLuckyBamboo = /lucky\s*bamboo/i.test(combined);
   const isCopperGreen = /copper\s*green/i.test(combined) && /plant|duo|planter|pot/i.test(combined);
   const isGoldTonePlanter = /gold[- ]?tone|golden\s*(metal\s*)?planter|gold\s*metal\s*pot/i.test(combined);
+  const isCeramicPot = /ceramic|ribbed|fluted|textured|speckled|striped|teal\s*pot|coral\s*pot|blue\s*.*pot/i.test(combined);
   const isPandaPlanter = /panda\s*(planter|pot)/i.test(combined);
-  const isIndoorPlant = /indoor\s*plant/i.test(combined) || category === 'indoor-plants' || category === 'air-purifying';
+  const isIndoorPlant = /indoor\s*plant|house\s*plant/i.test(combined) || category === 'indoor-plants' || category === 'air-purifying';
   const isOutdoorPlant = /outdoor\s*plant|garden\s*plant/i.test(combined) || category === 'outdoor-plants' || category === 'garden-plants';
   const isPlantDuo = /(plants?\s*duo|duo\s*plants?)/i.test(combined) || (isRedAglaonema && (combined.includes('duo') || isBirkin)) || isCopperGreen;
-  const isPlantNameMatch = /\b(live\s*plants?|potted\s*plants?|indoor\s*plants?|outdoor\s*plants?|tabletop\s*plant|planter|plant)\b/i.test(name);
+  const isPlantNameMatch = /\b(live\s*plants?|potted\s*plants?|indoor\s*plants?|outdoor\s*plants?|tabletop\s*plant|house\s*plant|planter|plant)\b/i.test(name);
   const isPlant = Boolean(
     isPlantCategory ||
     hasPlantAttrs ||
+    isZZPlant ||
+    isPeperomia ||
+    isFicus ||
+    isGeranium ||
     isAglaonema ||
     isJade ||
     isMoneyPlant ||
@@ -99,16 +109,21 @@ const detectProductIntent = (product) => {
   else if (isSerenityPlantHamper) type = 'Plant & Floral Gift Hamper';
   else if (isPlantHamper) type = 'Plant Gift Hamper';
   else if (isPlantDuo) type = 'Indoor Plants Duo';
-  else if (isAglaonema) type = 'Aglaonema Plant';
-  else if (isJade) type = 'Jade Plant';
-  else if (isMoneyPlant) type = 'Money Plant';
+  else if (isZZPlant) type = 'ZZ Plant';
+  else if (isPeperomia) type = 'Peperomia Plant';
+  else if (isBonsai && isFicus) type = 'Bonsai Ficus Plant';
   else if (isBonsai) type = 'Bonsai Plant';
-  else if (isPeaceLily) type = 'Peace Lily Plant';
   else if (isSnakePlant) type = 'Snake Plant';
+  else if (isJade && isSucculent) type = 'Jade Succulent Plant';
   else if (isSucculent) type = 'Succulent Plant';
+  else if (isJade) type = 'Jade Plant';
+  else if (isAglaonema) type = 'Aglaonema Plant';
+  else if (isMoneyPlant) type = 'Money Plant';
+  else if (isPeaceLily) type = 'Peace Lily Plant';
   else if (isLuckyBamboo) type = 'Lucky Bamboo Plant';
+  else if (isGeranium) type = 'Geranium Plant';
   else if (isOutdoorPlant) type = 'Outdoor Plant';
-  else if (isIndoorPlant) type = 'Indoor Plant';
+  else if (isIndoorPlant || isHouseplant) type = 'Indoor Plant';
   else if (isPlant) type = 'Live Plant';
   else if (isCombo) type = 'Flower & Cake Combo';
   else if (isCake) type = 'Celebration Cake';
@@ -129,6 +144,12 @@ const detectProductIntent = (product) => {
   return {
     type,
     isPlant,
+    isZZPlant,
+    isPeperomia,
+    isFicus,
+    isGeranium,
+    isHouseplant,
+    isCeramicPot,
     isAglaonema,
     isRedAglaonema,
     isBirkin,
@@ -175,18 +196,26 @@ const generateProductSeo = (product, existingSeo = null) => {
   const rawPrice = Number(product.price) || 0;
   const priceStr = rawPrice > 0 ? `₹${Math.round(rawPrice)}` : '';
 
-  // 1. Focus Keyword Selection
+  // 1. Focus Keyword Selection (matches visible product title + Hyderabad intent cleanly)
   let focusKeyword = '';
+  const lowerProdName = name.toLowerCase();
   if (intent.isPlant) {
     if (intent.isSerenityPlantHamper) focusKeyword = 'Serenity plant floral gift hamper';
-    else if (intent.isBonsaiCakeCombo) focusKeyword = `${name} Online`;
+    else if (intent.isBonsaiCakeCombo) focusKeyword = `${name} in Hyderabad`;
+    else if (intent.isZZPlant && lowerProdName.includes('zz')) focusKeyword = 'ZZ plant in Hyderabad';
+    else if (intent.isPeperomia && lowerProdName.includes('peperomia')) focusKeyword = 'Peperomia plant in Hyderabad';
+    else if (intent.isBonsai && intent.isFicus && lowerProdName.includes('ficus')) focusKeyword = 'Bonsai ficus in Hyderabad';
+    else if (intent.isBonsai && lowerProdName.includes('bonsai')) focusKeyword = 'Bonsai plant in Hyderabad';
+    else if (intent.isSnakePlant && lowerProdName.includes('snake')) focusKeyword = 'Snake plant in Hyderabad';
     else if (intent.isJade && intent.isPandaPlanter) focusKeyword = intent.isBirthday ? 'Birthday jade plant in panda planter' : 'Jade plant in panda planter';
-    else if (intent.isRedAglaonema && intent.isPlantDuo) focusKeyword = 'Red Aglaonema plants duo';
-    else if (intent.isCopperGreen) focusKeyword = 'Copper green plants duo';
-    else if (intent.isPeaceLily && intent.isGoldTonePlanter) focusKeyword = 'Peace lily plant with gold tone planter';
-    else if (intent.isMoneyPlant && intent.isGoldTonePlanter) focusKeyword = 'Money plant with gold tone planter';
-    else if (intent.isSnakePlant && intent.isGoldTonePlanter) focusKeyword = 'Snake plant with gold tone planter';
-    else focusKeyword = `Buy ${name} Online`;
+    else if (intent.isSucculent && lowerProdName.includes('succulent')) focusKeyword = 'Succulent plant in Hyderabad';
+    else if (intent.isJade && lowerProdName.includes('jade')) focusKeyword = 'Jade plant in Hyderabad';
+    else if (intent.isRedAglaonema && intent.isPlantDuo) focusKeyword = 'Red Aglaonema plants duo Hyderabad';
+    else if (intent.isCopperGreen) focusKeyword = 'Copper green plants duo Hyderabad';
+    else if (intent.isPeaceLily && lowerProdName.includes('peace lily')) focusKeyword = 'Peace lily plant in Hyderabad';
+    else if (intent.isMoneyPlant && lowerProdName.includes('money plant')) focusKeyword = 'Money plant in Hyderabad';
+    else if (intent.isOutdoorPlant) focusKeyword = 'Outdoor plants in Hyderabad';
+    else focusKeyword = `${name} in Hyderabad`;
   } else if (intent.isValentine) {
     if (intent.isRose) focusKeyword = `${name} for Valentine's Day`;
     else if (intent.isCombo) focusKeyword = 'Valentine\'s Day Rose & Cake Combo';
@@ -210,48 +239,41 @@ const generateProductSeo = (product, existingSeo = null) => {
   // 2. Secondary Keywords Cluster
   const secondaryKeywords = [];
   if (intent.isPlant) {
-    if (intent.isSerenityPlantHamper) {
-      secondaryKeywords.push('serenity plant floral gift hamper', 'plant gift hampers', 'live plants', 'indoor plants', 'plants delivered');
-    } else if (intent.isBonsaiCakeCombo) {
-      secondaryKeywords.push('bonsai plant and the cake', 'bonsai plants', 'buy live plants online', 'plants delivered');
-    } else if (intent.isAglaonema) {
-      if (intent.isBirkin && intent.isRedAglaonema) {
-        secondaryKeywords.push('Birkin and Red Aglaonema plants', 'red aglaonema plants duo', 'aglaonema plants', 'plants duo');
-      } else if (intent.isRedAglaonema && intent.isPlantDuo) {
-        secondaryKeywords.push('red aglaonema plants duo', 'aglaonema plants', 'plants duo', 'indoor plants');
-      } else {
-        secondaryKeywords.push('aglaonema plants', 'indoor plants', 'buy live plants online', 'plants online');
-      }
-    } else if (intent.isCopperGreen) {
-      secondaryKeywords.push('copper green plants duo', 'plants duo', 'indoor and outdoor plants', 'live plants');
-    } else if (intent.isJade) {
-      if (intent.isPandaPlanter) {
-        secondaryKeywords.push('jade plant in panda planter');
-        if (intent.isBirthday) secondaryKeywords.push('birthday jade plant in panda');
-      }
-      secondaryKeywords.push('jade plants', 'indoor plants', 'buy live plants online', 'plants delivered');
-    } else if (intent.isPeaceLily) {
-      if (intent.isGoldTonePlanter) {
-        secondaryKeywords.push('peace lily plant with gold', 'lily plant with gold tone', 'plant with gold tone metal');
-      }
-      secondaryKeywords.push('peace lily plant', 'indoor plants', 'live plants', 'fresh plants');
-    } else if (intent.isMoneyPlant) {
-      if (intent.isGoldTonePlanter) {
-        secondaryKeywords.push('money plant with gold tone', 'plant with gold tone metal');
-      }
-      secondaryKeywords.push('money plants', 'indoor plants', 'buy live plants online', 'green plants');
-    } else if (intent.isSnakePlant) {
-      if (intent.isGoldTonePlanter) {
-        secondaryKeywords.push('snake plant with gold tone', 'plant with gold tone metal');
-      }
-      secondaryKeywords.push('snake plants', 'indoor plants', 'green plants', 'live plants');
+    secondaryKeywords.push(
+      'plants in hyderabad',
+      'plants near me',
+      'indoor plants in hyderabad',
+      'buy plants online hyderabad',
+      'plant shop near me',
+      'same day plant delivery hyderabad',
+      'plants delivery in gachibowli',
+      'plant nursery hyderabad'
+    );
+    if (intent.isZZPlant) {
+      secondaryKeywords.unshift('zz plant hyderabad', 'low maintenance indoor plants hyderabad', 'air purifying plants hyderabad');
+    } else if (intent.isPeperomia) {
+      secondaryKeywords.unshift('peperomia plant hyderabad', 'tabletop indoor plants hyderabad', 'ceramic pot plants hyderabad');
+    } else if (intent.isBonsai && intent.isFicus) {
+      secondaryKeywords.unshift('bonsai ficus hyderabad', 'bonsai plants in hyderabad', 'bonsai plant delivery near me');
     } else if (intent.isBonsai) {
-      secondaryKeywords.push('bonsai plants', 'buy live plants online', 'indoor plants', 'plants delivered');
+      secondaryKeywords.unshift('bonsai plants in hyderabad', 'ceramic pot bonsai hyderabad', 'gift plants hyderabad');
+    } else if (intent.isSnakePlant) {
+      secondaryKeywords.unshift('snake plant hyderabad', 'air purifying plants hyderabad', 'sansevieria plant hyderabad');
+    } else if (intent.isSucculent || intent.isJade) {
+      secondaryKeywords.unshift('succulent plants hyderabad', 'jade plant hyderabad', 'desk plants near me');
+    } else if (intent.isGeranium || intent.isHouseplant) {
+      secondaryKeywords.unshift('potted foliage plants hyderabad', 'ceramic pot plants hyderabad', 'office plants hyderabad');
+    } else if (intent.isAglaonema) {
+      secondaryKeywords.unshift('aglaonema plants hyderabad', 'decorative indoor plants hyderabad');
+    } else if (intent.isPeaceLily) {
+      secondaryKeywords.unshift('peace lily plant hyderabad', 'air purifying plants hyderabad');
+    } else if (intent.isMoneyPlant) {
+      secondaryKeywords.unshift('money plant hyderabad', 'pothos indoor plant hyderabad');
     } else if (intent.isOutdoorPlant) {
-      secondaryKeywords.push('outdoor plants', 'indoor and outdoor plants', 'plants nursery', 'buy live plants online');
-    } else {
-      if (intent.isGoldTonePlanter) secondaryKeywords.push('plant with gold tone metal');
-      secondaryKeywords.push('buy plants online', 'buy live plants online', 'indoor plants', 'plants delivered');
+      secondaryKeywords.unshift('outdoor plants hyderabad', 'balcony plants near me');
+    }
+    if (intent.isCeramicPot) {
+      secondaryKeywords.push('ceramic planter plants hyderabad');
     }
   } else if (intent.isRose) {
     secondaryKeywords.push('Buy Red Roses Online', 'Rose Bouquet Hyderabad', 'Fresh Rose Bouquet Delivery', 'Romantic Rose Bouquet');
@@ -328,42 +350,63 @@ const generateProductSeo = (product, existingSeo = null) => {
 
   // 3. SEO Title (Target: 45–60 characters; preserve combo cake/item differentiator so combos never collide)
   let seoTitle = intent.isPlant
-    ? `Buy ${name} Online | ${intent.type} – SBFlorist`
+    ? `${name} | Plants in Hyderabad – SBFlorist`
     : `Buy ${name} Online | Fresh ${intent.type} – SBFlorist`;
-  if (seoTitle.length > 60) {
-    seoTitle = `Buy ${name} Online | ${SHORT_BRAND}`;
-  }
-  if (seoTitle.length > 60) {
-    seoTitle = `${name} Online | ${SHORT_BRAND}`;
-  }
-  if (seoTitle.length > 60) {
-    seoTitle = `${name} | ${SHORT_BRAND}`;
-  }
-  if (seoTitle.length > 60) {
-    seoTitle = `${name} | SBFlorist`;
-  }
-  if (seoTitle.length > 60) {
-    const brandSuffix = ' | SBFlorist';
-    const maxNameLen = 60 - brandSuffix.length;
-    const withMatch = name.match(/^(.+?)\s+with\s+(.+)$/i);
-    if (withMatch) {
-      const leftPart = withMatch[1].replace(/\s*[–-].*$/, '').trim();
-      const rightPart = withMatch[2]
-        .replace(/\bchocolate cake\b/gi, 'Chocolate Cake')
-        .trim();
-      const compactCombo = `${leftPart} & ${rightPart}`;
-      if (compactCombo.length <= maxNameLen) {
-        seoTitle = `${compactCombo}${brandSuffix}`;
+  if (intent.isPlant) {
+    if (seoTitle.length > 60) {
+      seoTitle = `${name} in Hyderabad | SBFlorist`;
+    }
+    if (seoTitle.length > 60) {
+      seoTitle = `${name} | Plants Hyderabad`;
+    }
+    if (seoTitle.length > 60) {
+      seoTitle = `${name} in Hyderabad`;
+    }
+    if (seoTitle.length > 60) {
+      seoTitle = `${name} | SBFlorist`;
+    }
+    if (seoTitle.length > 60) {
+      const suffix = ' | Plants Hyderabad';
+      const maxLen = 60 - suffix.length;
+      const clipped = name.slice(0, maxLen).replace(/\s+\S*$/, '').trim() || name.slice(0, maxLen).trim();
+      seoTitle = `${clipped}${suffix}`;
+    }
+  } else {
+    if (seoTitle.length > 60) {
+      seoTitle = `Buy ${name} Online | ${SHORT_BRAND}`;
+    }
+    if (seoTitle.length > 60) {
+      seoTitle = `${name} Online | ${SHORT_BRAND}`;
+    }
+    if (seoTitle.length > 60) {
+      seoTitle = `${name} | ${SHORT_BRAND}`;
+    }
+    if (seoTitle.length > 60) {
+      seoTitle = `${name} | SBFlorist`;
+    }
+    if (seoTitle.length > 60) {
+      const brandSuffix = ' | SBFlorist';
+      const maxNameLen = 60 - brandSuffix.length;
+      const withMatch = name.match(/^(.+?)\s+with\s+(.+)$/i);
+      if (withMatch) {
+        const leftPart = withMatch[1].replace(/\s*[–-].*$/, '').trim();
+        const rightPart = withMatch[2]
+          .replace(/\bchocolate cake\b/gi, 'Chocolate Cake')
+          .trim();
+        const compactCombo = `${leftPart} & ${rightPart}`;
+        if (compactCombo.length <= maxNameLen) {
+          seoTitle = `${compactCombo}${brandSuffix}`;
+        } else {
+          const rightKeep = rightPart.slice(0, Math.min(rightPart.length, 20)).trim();
+          const leftBudget = Math.max(12, maxNameLen - rightKeep.length - 3);
+          const leftKeep = leftPart.slice(0, leftBudget).replace(/\s+\S*$/, '').trim() || leftPart.slice(0, leftBudget).trim();
+          seoTitle = `${leftKeep} & ${rightKeep}${brandSuffix}`;
+        }
       } else {
-        const rightKeep = rightPart.slice(0, Math.min(rightPart.length, 20)).trim();
-        const leftBudget = Math.max(12, maxNameLen - rightKeep.length - 3);
-        const leftKeep = leftPart.slice(0, leftBudget).replace(/\s+\S*$/, '').trim() || leftPart.slice(0, leftBudget).trim();
-        seoTitle = `${leftKeep} & ${rightKeep}${brandSuffix}`;
+        const clipped = name.slice(0, maxNameLen);
+        const wordSafe = clipped.replace(/\s+\S*$/, '').trim() || clipped.trim();
+        seoTitle = `${wordSafe}${brandSuffix}`;
       }
-    } else {
-      const clipped = name.slice(0, maxNameLen);
-      const wordSafe = clipped.replace(/\s+\S*$/, '').trim() || clipped.trim();
-      seoTitle = `${wordSafe}${brandSuffix}`;
     }
   }
 
@@ -371,19 +414,27 @@ const generateProductSeo = (product, existingSeo = null) => {
   let descDetail = '';
   if (intent.isPlant) {
     if (intent.isSerenityPlantHamper) {
-      descDetail = 'a curated serenity plant floral gift hamper pairing lush greenery with fresh seasonal blooms';
+      descDetail = 'a curated plant and floral gift hamper pairing lush indoor greenery with fresh blooms';
     } else if (intent.isBonsaiCakeCombo) {
-      descDetail = 'an artistic live bonsai plant paired with a freshly baked celebration cake for memorable gifting';
+      descDetail = 'a live bonsai plant paired with a fresh celebration cake for memorable gifting';
+    } else if (intent.isZZPlant) {
+      descDetail = 'a glossy, low-maintenance indoor ZZ plant in a ceramic pot ideal for homes, desks & gifting';
+    } else if (intent.isPeperomia) {
+      descDetail = 'a lush tabletop Peperomia indoor plant in a ceramic pot ideal for living rooms & desks';
+    } else if (intent.isBonsai && intent.isFicus) {
+      descDetail = 'a sculpted live Bonsai Ficus plant for desks, living rooms & housewarming gifts';
+    } else if (intent.isBonsai) {
+      descDetail = 'an artistic live indoor bonsai plant in an illustrated ceramic planter for home & office decor';
+    } else if (intent.isSnakePlant) {
+      descDetail = 'an air-purifying variegated snake plant in a ceramic planter for effortless indoor greenery';
     } else if (intent.isJade && intent.isPandaPlanter) {
-      descDetail = 'a healthy live jade plant styled in a charming panda planter for desks, homes, and birthday gifts';
-    } else if (intent.isGoldTonePlanter) {
-      descDetail = `a lush live ${intent.type.toLowerCase()} in an elegant gold-tone metal planter to elevate your space`;
-    } else if (intent.isPlantDuo) {
-      descDetail = `a hand-selected ${intent.type.toLowerCase()} potted in decorative planters for homes, offices, and gifting`;
+      descDetail = 'a healthy live jade plant in a panda planter for desks, homes & birthday gifts';
+    } else if (intent.isSucculent || intent.isJade) {
+      descDetail = 'an easy-care succulent jade plant in a ceramic planter for desks, homes & gifting';
     } else if (intent.isOutdoorPlant) {
-      descDetail = 'a nursery-fresh outdoor plant selected for balconies, terraces, and sunny Hyderabad gardens';
+      descDetail = 'a nursery-fresh outdoor plant selected for balconies, terraces & sunny Hyderabad gardens';
     } else {
-      descDetail = `a nursery-fresh live ${intent.type.toLowerCase()} potted in a decorative planter for easy indoor care and gifting`;
+      descDetail = `a nursery-fresh ${intent.type.toLowerCase()} in a decorative ceramic planter for homes & offices`;
     }
   } else if (intent.isCombo) {
     descDetail = `handcrafted ${intent.type.toLowerCase()} featuring fresh blooms and a delectable bakery cake`;
@@ -403,16 +454,16 @@ const generateProductSeo = (product, existingSeo = null) => {
 
   const priceSuffix = priceStr ? ` (${priceStr})` : '';
   let metaDescription = intent.isPlant
-    ? `Buy ${name}${priceSuffix} online at Spring Blossoms Florist. Enjoy ${descDetail} with local delivery in Hyderabad.`
+    ? `Buy ${name}${priceSuffix} in Hyderabad at Spring Blossoms Florist. Order ${descDetail} with same-day plant delivery near you.`
     : `Order ${name}${priceSuffix} online at Spring Blossoms Florist. Enjoy ${descDetail} with same-day & midnight delivery in Hyderabad.`;
   if (metaDescription.length > 160) {
     metaDescription = intent.isPlant
-      ? `Buy ${name} online from Spring Blossoms Florist. Enjoy ${descDetail} with delivery in Hyderabad.`
+      ? `Buy ${name}${priceSuffix} in Hyderabad. ${descDetail.charAt(0).toUpperCase() + descDetail.slice(1)} with same-day plant delivery near you.`
       : `Order ${name} online from Spring Blossoms Florist. Enjoy ${descDetail} with express same-day and midnight delivery in Hyderabad.`;
   }
   if (metaDescription.length > 160) {
     metaDescription = intent.isPlant
-      ? `Buy ${name} online from Spring Blossoms Florist. Fresh ${intent.type.toLowerCase()} delivered across Hyderabad & Secunderabad.`
+      ? `Buy ${name} in Hyderabad from Spring Blossoms Florist. Fresh indoor ${intent.type.toLowerCase()} with same-day plant delivery near you.`
       : `Order ${name} online from Spring Blossoms Florist. Handcrafted ${intent.type.toLowerCase()} with same-day and midnight delivery in Hyderabad.`;
   }
   if (metaDescription.length > 160) {
@@ -423,26 +474,36 @@ const generateProductSeo = (product, existingSeo = null) => {
   const slug = slugify(product.slug || product.name || product.title);
 
   // 6. Product-specific H1
-  const h1 = name;
+  const h1 = intent.isPlant && !/hyderabad/i.test(name) && `${name} in Hyderabad`.length <= 65
+    ? `${name} in Hyderabad`
+    : name;
 
   // 7. Image Alt Text
   const imageAlt = intent.isPlant
-    ? `${name} - Live ${intent.type} in Planter | Spring Blossoms Florist Hyderabad`
+    ? `${name} – Live ${intent.type} in Ceramic Planter | Plants in Hyderabad by Spring Blossoms Florist`
     : `${name} - Handcrafted ${intent.type} flower delivery in Hyderabad`;
 
   // 8. Canonical URL
   const canonicalUrl = `https://sbflorist.in/product/${product.id || product._id || slug}`;
 
-  // Preserve manual edits if they exist
-  const isManual = existingSeo?.isManual === true;
+  // Preserve manual edits if they exist (ignoring corrupted non-plant bouquet overrides on plant products)
+  const corruptedPlantManualSeo = Boolean(
+    intent.isPlant &&
+    existingSeo?.isManual === true &&
+    !/bouquet/i.test(name) &&
+    /\bbouquet\b|flower\s+bouquet/i.test(
+      `${existingSeo?.seoTitle || ''} ${existingSeo?.metaTitle || ''} ${existingSeo?.h1 || ''} ${existingSeo?.focusKeyword || ''} ${existingSeo?.seoDescription || ''} ${existingSeo?.metaDescription || ''}`
+    )
+  );
+  const isManual = existingSeo?.isManual === true && !corruptedPlantManualSeo;
   const result = {
     focusKeyword: (isManual && existingSeo?.focusKeyword) ? existingSeo.focusKeyword : focusKeyword,
-    secondaryKeywords: (isManual && existingSeo?.secondaryKeywords) ? existingSeo.secondaryKeywords : secondaryKeywords,
+    secondaryKeywords: (isManual && Array.isArray(existingSeo?.secondaryKeywords) && existingSeo.secondaryKeywords.length > 0) ? existingSeo.secondaryKeywords : secondaryKeywords,
     seoTitle: (isManual && (existingSeo?.seoTitle || existingSeo?.metaTitle)) ? (existingSeo.seoTitle || existingSeo.metaTitle) : seoTitle,
     metaDescription: (isManual && (existingSeo?.seoDescription || existingSeo?.metaDescription)) ? (existingSeo.seoDescription || existingSeo.metaDescription) : metaDescription,
     slug: (isManual && existingSeo?.slug) ? existingSeo.slug : slug,
     h1: (isManual && existingSeo?.h1) ? existingSeo.h1 : h1,
-    imageAlt: (isManual && existingSeo?.imageAlt) ? existingSeo.imageAlt : imageAlt,
+    imageAlt: (isManual && existingSeo?.imageAlt && String(existingSeo.imageAlt).trim().length >= 8) ? existingSeo.imageAlt : imageAlt,
     canonicalUrl: (isManual && existingSeo?.canonicalUrl) ? existingSeo.canonicalUrl : canonicalUrl,
     noindex: isManual ? Boolean(existingSeo?.noindex) : false,
     ogImage: existingSeo?.ogImage || (product.images && product.images[0]?.url ? product.images[0].url : (Array.isArray(product.images) && typeof product.images[0] === 'string' ? product.images[0] : '')),

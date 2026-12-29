@@ -266,10 +266,12 @@ const buildCanonicalCategoryItems = async () => {
   // Ensure canonical plant hub & core transactional flower routes are indexed without duplicates
   const canonicalPlantRoutes = [
     { slug: 'shop-flowers', name: 'Flower Bouquets Online | Shop Fresh Roses & Blooms', cleanPath: '/shop/flowers' },
-    { slug: 'plants', name: 'Plants Online | Indoor Plants & Green Collections', cleanPath: '/plants' },
-    { slug: 'indoor-plants', name: 'Indoor Plants Online in Hyderabad', cleanPath: '/shop/indoor-plants' },
-    { slug: 'outdoor-plants', name: 'Outdoor Plants Online in Hyderabad', cleanPath: '/shop/outdoor-plants' },
-    { slug: 'live-plants', name: 'Buy Live Plants Online in Hyderabad', cleanPath: '/shop/live-plants' }
+    { slug: 'plants', name: 'Plants in Hyderabad | Indoor Plants Near Me', cleanPath: '/plants' },
+    { slug: 'indoor-plants', name: 'Indoor Plants in Hyderabad', cleanPath: '/shop/indoor-plants' },
+    { slug: 'outdoor-plants', name: 'Outdoor Plants in Hyderabad', cleanPath: '/shop/outdoor-plants' },
+    { slug: 'live-plants', name: 'Buy Live Plants Online in Hyderabad', cleanPath: '/shop/live-plants' },
+    { slug: 'succulents', name: 'Succulent & Jade Plants in Hyderabad', cleanPath: '/shop/succulents' },
+    { slug: 'air-purifying', name: 'Air-Purifying Indoor Plants in Hyderabad', cleanPath: '/shop/air-purifying' }
   ];
 
   for (const plantRoute of canonicalPlantRoutes) {
@@ -1885,26 +1887,38 @@ const renderCrawlerHtml = async (reqPath) => {
       const isSympathyProduct = /sympathy|condolence|funeral|tribute|remembrance/i.test(
         `${categoryName} ${product.title || ''}`
       );
-      const rawExistingSeoTitle = String(existingSeo.seoTitle || existingSeo.metaTitle || '').trim();
+      const isCorruptedPlantSeo = Boolean(
+        productIntent.isPlant &&
+          !/bouquet/i.test(String(product.title || '')) &&
+          /\bbouquet\b|flower\s+bouquet/i.test(
+            `${existingSeo.seoTitle || ''} ${existingSeo.metaTitle || ''} ${existingSeo.h1 || ''} ${existingSeo.focusKeyword || ''} ${existingSeo.seoDescription || ''} ${existingSeo.metaDescription || ''}`
+          )
+      );
+      const safeExistingSeo = isCorruptedPlantSeo ? {} : existingSeo;
+      const rawExistingSeoTitle = String(safeExistingSeo.seoTitle || safeExistingSeo.metaTitle || '').trim();
       const prodTitleWords = String(product.title || '').toLowerCase().split(/\s+/).filter((w) => w.length > 3);
       const existingTitleMatchesProd = Boolean(
         rawExistingSeoTitle &&
+          rawExistingSeoTitle.length <= 60 &&
           (prodTitleWords.length === 0 ||
             prodTitleWords.some((w) => rawExistingSeoTitle.toLowerCase().includes(w)))
       );
       pageTitle = existingTitleMatchesProd ? rawExistingSeoTitle : generatedSeo.seoTitle;
-      metaDescription = existingSeo.metaDescription || existingSeo.seoDescription || generatedSeo.metaDescription;
-      canonicalUrl = (existingSeo.isManual && existingSeo.canonicalUrl)
-        ? existingSeo.canonicalUrl
+      metaDescription = safeExistingSeo.metaDescription || safeExistingSeo.seoDescription || generatedSeo.metaDescription;
+      canonicalUrl = (safeExistingSeo.isManual && safeExistingSeo.canonicalUrl)
+        ? safeExistingSeo.canonicalUrl
         : `${SITE_URL}/product/${product._id}`;
       ogType = 'product';
 
       const primaryImg = (product.images && product.images[0]) || ogImage;
       ogImage = primaryImg.startsWith('/') ? `${SITE_URL}${primaryImg}` : primaryImg;
-      const productH1 = existingSeo.h1 || generatedSeo.h1 || product.title;
-      const imageAlt = existingSeo.imageAlt || generatedSeo.imageAlt || (
+      const productH1 = safeExistingSeo.h1 || generatedSeo.h1 || product.title;
+      const imageAlt =
+        (safeExistingSeo.imageAlt && String(safeExistingSeo.imageAlt).trim().length >= 8
+          ? safeExistingSeo.imageAlt
+          : generatedSeo.imageAlt) || (
         productIntent.isPlant
-          ? `${product.title} - Live ${productIntent.type} in Planter | Spring Blossoms Florist Hyderabad`
+          ? `${product.title} – Live ${productIntent.type} in Ceramic Planter | Plants in Hyderabad by Spring Blossoms Florist`
           : `${product.title} - Handcrafted flower delivery Hyderabad`
       );
 
@@ -2010,21 +2024,43 @@ const renderCrawlerHtml = async (reqPath) => {
       let relatedSsrProducts = [];
       try {
         const prisma = require('../config/prisma');
-        const catalogRows = await prisma.product.findMany({
-          where: { isVisible: true, approvalStatus: 'approved' },
-          select: { id: true, name: true, price: true },
-          orderBy: { createdAt: 'desc' },
-          take: 250
-        });
-        const currIdx = catalogRows.findIndex((r) => String(r.id) === String(product._id));
-        const seenRel = new Set([String(product._id)]);
-        const baseIdx = currIdx >= 0 ? currIdx : 0;
-        for (const offset of [1, 2, -1, 3, -2, 5]) {
-          if (relatedSsrProducts.length >= 6 || catalogRows.length <= 1) break;
-          const candidate = catalogRows[(baseIdx + offset + catalogRows.length) % catalogRows.length];
-          if (candidate && !seenRel.has(String(candidate.id))) {
-            seenRel.add(String(candidate.id));
-            relatedSsrProducts.push(candidate);
+        if (productIntent.isPlant) {
+          const plantSiblings = await prisma.product.findMany({
+            where: {
+              isVisible: true,
+              approvalStatus: 'approved',
+              id: { not: String(product._id) },
+              categories: {
+                some: {
+                  category: {
+                    slug: { in: ['plants', 'indoor-plants', 'outdoor-plants', 'live-plants', 'succulents', 'air-purifying'] }
+                  }
+                }
+              }
+            },
+            select: { id: true, name: true, price: true },
+            orderBy: { createdAt: 'desc' },
+            take: 9
+          });
+          relatedSsrProducts = plantSiblings.slice(0, 6);
+        }
+        if (relatedSsrProducts.length < 6) {
+          const catalogRows = await prisma.product.findMany({
+            where: { isVisible: true, approvalStatus: 'approved' },
+            select: { id: true, name: true, price: true },
+            orderBy: { createdAt: 'desc' },
+            take: 250
+          });
+          const currIdx = catalogRows.findIndex((r) => String(r.id) === String(product._id));
+          const seenRel = new Set([String(product._id), ...relatedSsrProducts.map((r) => String(r.id))]);
+          const baseIdx = currIdx >= 0 ? currIdx : 0;
+          for (const offset of [1, 2, -1, 3, -2, 5]) {
+            if (relatedSsrProducts.length >= 6 || catalogRows.length <= 1) break;
+            const candidate = catalogRows[(baseIdx + offset + catalogRows.length) % catalogRows.length];
+            if (candidate && !seenRel.has(String(candidate.id))) {
+              seenRel.add(String(candidate.id));
+              relatedSsrProducts.push(candidate);
+            }
           }
         }
       } catch (e) {}
@@ -2054,9 +2090,12 @@ const renderCrawlerHtml = async (reqPath) => {
                 ${Array.isArray(product.careInstructions) && product.careInstructions.length > 0 ? `<h2 class="text-lg font-bold text-slate-900 mt-4 mb-2">Care Instructions</h2><ul class="list-disc pl-5 space-y-1">${product.careInstructions.slice(0, 6).map(c => `<li>${escapeHtml(String(c))}</li>`).join('')}</ul>` : ''}
               </div>
               <div class="delivery-perks p-4 bg-rose-50 rounded-lg text-sm text-slate-800 mb-6">
-                <p><strong>✓ ${productIntent.isPlant ? 'Same-Day Live Plant Delivery Available:' : 'Same-Day Flower Delivery Available:'}</strong> Handcrafted by your trusted <a href="/">florist in Hyderabad</a> — order before ${DELIVERY_POLICY.sameDayCutoffTime} for doorstep delivery across <a href="/flower-delivery-hyderabad">Hyderabad</a>, <a href="/flower-delivery-gachibowli">Gachibowli (florist in Gachibowli)</a>, Jubilee Hills, Banjara Hills, Madhapur, HITEC City &amp; <a href="/flower-delivery-secunderabad">Secunderabad</a>.</p>
-                <p><strong>✓ Midnight Express Delivery:</strong> ${DELIVERY_POLICY.midnightWindow} (order before ${DELIVERY_POLICY.midnightCutoffTime}) — ₹${DELIVERY_POLICY.midnightFeeInr}.</p>
-                ${isSympathyProduct ? '' : '<p><strong>✓ New Year 2027 &amp; Occasion Gifting:</strong> Ideal for <a href="/occasions/new-year">New Year flowers &amp; gifts in Hyderabad</a>, birthdays, anniversaries, and celebrations.</p>'}
+                ${productIntent.isPlant
+                  ? `<p><strong>✓ Same-Day Plant Delivery in Hyderabad &amp; Near You:</strong> Hand-selected at our Mehdipatnam studio (<a href="/plants">plants in Hyderabad</a>) — order before ${DELIVERY_POLICY.sameDayCutoffTime} for doorstep hand-delivery across <a href="/shop/indoor-plants">Hyderabad</a>, <a href="/flower-delivery-gachibowli">Gachibowli</a>, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, Kondapur &amp; <a href="/flower-delivery-secunderabad">Secunderabad</a>.</p>
+                     <p><strong>✓ Explore Plant Collections:</strong> <a href="/plants">All Plants in Hyderabad</a> · <a href="/shop/indoor-plants">Indoor Plants Near Me</a> · <a href="/shop/succulents">Succulents &amp; Jade Plants</a> · <a href="/shop/air-purifying">Air-Purifying Plants</a> · <a href="/shop/live-plants">Buy Live Plants Online</a>.</p>`
+                  : `<p><strong>✓ Same-Day Flower Delivery Available:</strong> Handcrafted by your trusted <a href="/">florist in Hyderabad</a> — order before ${DELIVERY_POLICY.sameDayCutoffTime} for doorstep delivery across <a href="/flower-delivery-hyderabad">Hyderabad</a>, <a href="/flower-delivery-gachibowli">Gachibowli (florist in Gachibowli)</a>, Jubilee Hills, Banjara Hills, Madhapur, HITEC City &amp; <a href="/flower-delivery-secunderabad">Secunderabad</a>.</p>
+                     <p><strong>✓ Midnight Express Delivery:</strong> ${DELIVERY_POLICY.midnightWindow} (order before ${DELIVERY_POLICY.midnightCutoffTime}) — ₹${DELIVERY_POLICY.midnightFeeInr}.</p>`}
+                ${isSympathyProduct || productIntent.isPlant ? '' : '<p><strong>✓ New Year 2027 &amp; Occasion Gifting:</strong> Ideal for <a href="/occasions/new-year">New Year flowers &amp; gifts in Hyderabad</a>, birthdays, anniversaries, and celebrations.</p>'}
                 <p><strong>✓ Free First-Order Delivery:</strong> Free delivery on your 1st order; standard &amp; fixed-time slots are ₹${DELIVERY_POLICY.standardAndFixedFeeInr}.</p>
               </div>
               <div class="store-contact text-sm text-slate-600">
@@ -2691,81 +2730,79 @@ const renderCrawlerHtml = async (reqPath) => {
 
     const PLANT_SSR_CONFIGS = {
       'plants': {
-        title: 'Plants Online | Indoor Plants & Green Collections – Spring Blossoms Florist',
-        description: 'Shop beautiful indoor plants at Spring Blossoms Florist. Discover air-purifying plants, flowering plants, succulents and low-maintenance greenery to elevate your space.',
-        h1: 'The Art of Living Green',
+        title: 'Plants in Hyderabad | Indoor Plants Near Me | SBFlorist',
+        description: 'Buy indoor plants in Hyderabad with same-day delivery near you. Shop ZZ plants, snake plants, bonsai, succulents & ceramic planters at Spring Blossoms Florist.',
+        h1: 'Indoor Plants & Planters in Hyderabad',
         canonicalPath: '/plants',
-        name: 'Plants',
+        name: 'Plants in Hyderabad',
         h2s: [
-          { h2: 'Explore Our Indoor and Outdoor Plants', body: 'Discover vibrant indoor and outdoor plants curated at our Hyderabad online plants nursery in ceramic, terracotta, panda, and gold-tone metal planters.' },
-          { h2: 'Buy Live Plants Online', body: 'Buying plants online today is easier with hand-inspected live plants delivered across Hyderabad and Secunderabad from our local Mehdipatnam studio.' },
-          { h2: 'Discover Jade, Money and Aglaonema Plants', body: 'Browse easy-care jade plants, trailing money plants, patterned Birkin and Red Aglaonema plants, bonsai plants, peace lilies, and snake plants.' },
-          { h2: 'Beautiful Plant Duos for Every Space', body: 'Elevate tabletops and gift hampers with curated plants duo sets, including red aglaonema plants duo and copper green plants duo pairings.' },
-          { h2: 'Find the Right Plants for Your Home', body: 'The right plants can instantly elevate any room—match sunlight, watering routine, and the size of the plants to your desk, living room, or balcony.' },
-          { h2: 'Order Plants Online from SBF', body: 'Enjoy same-day hand delivery across Hyderabad & Secunderabad with complimentary standard delivery on orders ₹999+ and first orders.' }
+          { h2: 'Buy Indoor Plants in Hyderabad Near You', body: 'Discover fresh ZZ plants, variegated snake plants, glossy peperomia, bonsai ficus, and jade succulents styled in decorative ceramic planters at Spring Blossoms Florist.' },
+          { h2: 'Same-Day Plant Delivery Across Hyderabad & Secunderabad', body: 'Hand-selected at our Mehdipatnam studio (PIN 500006) and delivered upright across Gachibowli, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, Kondapur, and Secunderabad for orders placed before 6:00 PM IST.' },
+          { h2: 'ZZ Plants, Snake Plants, Bonsai Ficus & Succulents', body: 'Explore easy-care indoor plants for homes, office desks, birthdays, and housewarmings—from low-maintenance ZZ plants and air-purifying snake plants to illustrated ceramic bonsai planters.' },
+          { h2: 'Why Choose Spring Blossoms Florist for Plants Near Me', body: 'Local studio conditioning ensures healthy foliage and roots without multi-day courier transit stress, with free first-order delivery and ₹150 standard Hyderabad delivery.' }
         ]
       },
       'indoor-plants': {
-        title: 'Indoor Plants Online in Hyderabad | Spring Blossoms Florist',
-        description: 'Buy indoor plants online in Hyderabad from Spring Blossoms Florist. Explore jade plants, money plants, aglaonema, snake plants and peace lilies.',
-        h1: 'Indoor Plants Online in Hyderabad',
+        title: 'Indoor Plants in Hyderabad | Plants Near Me | SBFlorist',
+        description: 'Buy indoor plants in Hyderabad with same-day delivery near you. Explore ZZ plants, snake plants, peperomia, bonsai & ceramic planters at Spring Blossoms Florist.',
+        h1: 'Indoor Plants in Hyderabad',
         canonicalPath: '/shop/indoor-plants',
         name: 'Indoor Plants',
         h2s: [
-          { h2: 'Low-Maintenance Indoor Plants for Homes & Offices', body: 'Choose hardy money plants, snake plants, peace lilies, aglaonema plants, and jade plants curated for Indian interiors.' },
-          { h2: 'Choosing the Right Size of the Plants for Indoor Styling', body: 'Match tabletop 4–6 inch planters to desks and medium ceramic or gold-tone metal planters to living room consoles.' }
+          { h2: 'Low-Maintenance Indoor Plants for Homes & Offices in Hyderabad', body: 'Choose hardy ZZ plants, snake plants, glossy peperomia, bonsai ficus, and jade succulents curated for Hyderabad homes and office desks.' },
+          { h2: 'Same-Day Indoor Plant Delivery Near You', body: 'Hand-delivered fresh from our Mehdipatnam studio across Gachibowli, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, and Secunderabad.' }
         ]
       },
       'outdoor-plants': {
-        title: 'Outdoor Plants Online in Hyderabad | Spring Blossoms Florist',
-        description: 'Buy outdoor plants online in Hyderabad from Spring Blossoms Florist. Discover sun-loving balcony, patio, and garden green plants delivered fresh.',
-        h1: 'Outdoor Plants Online in Hyderabad',
+        title: 'Outdoor Plants in Hyderabad | Balcony Plants | SBFlorist',
+        description: 'Buy outdoor & balcony plants in Hyderabad with same-day delivery near you. Nursery-fresh green foliage & planters delivered across Hyderabad & Secunderabad.',
+        h1: 'Outdoor Plants in Hyderabad',
         canonicalPath: '/shop/outdoor-plants',
         name: 'Outdoor Plants',
         h2s: [
-          { h2: 'Sun-Friendly Outdoor Plants for Balconies & Gardens', body: 'Nursery-acclimated outdoor green plants suited for sunlit Hyderabad balconies, verandahs, and patios.' },
+          { h2: 'Sun-Friendly Outdoor Plants for Hyderabad Balconies & Gardens', body: 'Nursery-acclimated outdoor green plants suited for sunlit Hyderabad balconies, verandahs, and patios.' },
           { h2: 'Caring for Outdoor Plants in Hyderabad Climate', body: 'Use well-draining planters and regular morning watering to keep balcony and garden foliage thriving.' }
         ]
       },
       'garden-plants': {
-        title: 'Outdoor & Garden Plants in Hyderabad | Spring Blossoms Florist',
-        description: 'Shop outdoor and garden plants online in Hyderabad at Spring Blossoms Florist. Fresh green plants for balconies, terraces, and home gardens.',
+        title: 'Garden Plants in Hyderabad | Plants Near Me | SBFlorist',
+        description: 'Shop outdoor and garden plants online in Hyderabad at Spring Blossoms Florist. Fresh green plants for balconies, terraces, and home gardens near you.',
         h1: 'Outdoor & Garden Plants in Hyderabad',
         canonicalPath: '/shop/outdoor-plants',
         name: 'Garden Plants',
         h2s: [
-          { h2: 'Garden & Balcony Plants Delivered Fresh', body: 'Fresh outdoor and garden green plants delivered across Hyderabad and Secunderabad.' }
+          { h2: 'Garden & Balcony Plants Delivered Fresh in Hyderabad', body: 'Fresh outdoor and garden green plants delivered across Hyderabad and Secunderabad.' }
         ]
       },
       'live-plants': {
-        title: 'Buy Live Plants Online in Hyderabad | SBF Plants Nursery',
-        description: 'Buy live plants online from Spring Blossoms Florist\'s Hyderabad plants nursery. Fresh indoor, outdoor, jade, money & bonsai plants delivered.',
+        title: 'Buy Live Plants Online in Hyderabad | Plant Shop Near Me',
+        description: 'Buy live plants online in Hyderabad with same-day delivery near you. Shop fresh ZZ plants, snake plants, bonsai ficus & potted succulents at SBFlorist.',
         h1: 'Buy Live Plants Online in Hyderabad',
         canonicalPath: '/shop/live-plants',
         name: 'Live Plants',
         h2s: [
-          { h2: 'Fresh Live Plants Straight from Our Local Nursery Selection', body: 'Every potted live plant is hydrated, groomed, and hand-delivered across Hyderabad & Secunderabad.' },
+          { h2: 'Fresh Live Plants Delivered Across Hyderabad & Near You', body: 'Every potted live plant is hydrated, groomed, and hand-delivered across Hyderabad, Gachibowli, and Secunderabad.' },
           { h2: 'Why Order Online Plants from Spring Blossoms Florist?', body: 'Local Mehdipatnam studio preparation avoids courier stress so fresh plants arrive upright and gift-ready.' }
         ]
       },
       'succulents': {
-        title: 'Buy Jade & Succulent Plants Online | Spring Blossoms Florist',
-        description: 'Order jade plants and tabletop succulents online in Hyderabad from Spring Blossoms Florist. Easy-care desk planters ideal for birthday and housewarming gifts.',
-        h1: 'Jade & Succulent Plants Online',
+        title: 'Succulent & Jade Plants in Hyderabad | SBFlorist',
+        description: 'Buy jade & succulent plants in Hyderabad with same-day delivery near you. Compact ceramic desk planters ideal for birthdays, offices & housewarming gifts.',
+        h1: 'Succulent & Jade Plants in Hyderabad',
         canonicalPath: '/shop/succulents',
         name: 'Succulents & Jade Plants',
         h2s: [
-          { h2: 'Jade Plants & Tabletop Succulents for Gifting', body: 'Compact jade plants and easy-care succulents in ceramic and themed planters for desks, birthdays, and housewarmings.' }
+          { h2: 'Jade Plants & Tabletop Succulents for Gifting in Hyderabad', body: 'Compact jade plants and easy-care succulents in ceramic planters for desks, birthdays, and housewarmings across Hyderabad.' }
         ]
       },
       'air-purifying': {
-        title: 'Air-Purifying Indoor Plants Online | Spring Blossoms Florist',
-        description: 'Shop air-purifying indoor plants online in Hyderabad at Spring Blossoms Florist. Explore snake plants, peace lilies, money plants and aglaonema greens.',
-        h1: 'Air-Purifying Indoor Plants Online',
+        title: 'Air-Purifying Plants in Hyderabad | Indoor Plants | SBFlorist',
+        description: 'Buy air-purifying indoor plants in Hyderabad with same-day delivery near you. Shop snake plants, ZZ plants, bonsai ficus & peperomia at Spring Blossoms Florist.',
+        h1: 'Air-Purifying Indoor Plants in Hyderabad',
         canonicalPath: '/shop/air-purifying',
         name: 'Air-Purifying Plants',
         h2s: [
-          { h2: 'Popular Air-Purifying Plants for Bedrooms & Offices', body: 'Discover snake plants, peace lilies, money plants, and aglaonema foliage styled in contemporary planters.' }
+          { h2: 'Popular Air-Purifying Plants for Hyderabad Bedrooms & Offices', body: 'Discover variegated snake plants, glossy ZZ plants, bonsai ficus, and peperomia styled in contemporary ceramic planters.' }
         ]
       }
     };
@@ -2862,43 +2899,93 @@ const renderCrawlerHtml = async (reqPath) => {
       let products = [];
       try {
         const prisma = require('../config/prisma');
-        const rows = await prisma.product.findMany({
-          where: {
-            isVisible: true,
-            approvalStatus: 'approved',
-            categories: {
-              some: {
-                category: {
-                  OR: [
-                    ...(category && (category._id || category.id) ? [{ id: category._id || category.id }] : []),
-                    { slug: { equals: candidateSlug, mode: 'insensitive' } },
-                    { name: { equals: entityName, mode: 'insensitive' } }
-                  ]
+        if (plantSsr) {
+          const allPlantRows = await prisma.product.findMany({
+            where: {
+              isVisible: true,
+              approvalStatus: 'approved',
+              categories: {
+                some: {
+                  category: {
+                    slug: {
+                      in: ['plants', 'indoor-plants', 'outdoor-plants', 'garden-plants', 'live-plants', 'succulents', 'air-purifying']
+                    }
+                  }
                 }
               }
-            }
-          },
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            price: true,
-            images: {
-              select: { url: true },
-              orderBy: { isPrimary: 'desc' },
-              take: 1
-            }
-          },
-          orderBy: { createdAt: 'desc' },
-          take: 120
-        });
-        products = rows.map(r => ({
-          _id: r.id,
-          slug: r.slug,
-          title: r.name,
-          price: Number(r.price || 0),
-          images: r.images.map(img => img.url)
-        }));
+            },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              description: true,
+              price: true,
+              images: {
+                select: { url: true },
+                orderBy: { isPrimary: 'desc' },
+                take: 1
+              }
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 120
+          });
+
+          const matchesPlantSubcat = (row) => {
+            const hay = `${row.name || ''} ${row.description || ''}`.toLowerCase();
+            if (candidateSlug === 'succulents') return /succulent|jade|cactus|aloe/i.test(hay);
+            if (candidateSlug === 'air-purifying') return /snake|zz\s*plant|ficus|bonsai|peace\s*lily|money\s*plant|peperomia|aglaonema/i.test(hay);
+            if (candidateSlug === 'outdoor-plants' || candidateSlug === 'garden-plants') return /outdoor|garden|geranium|bonsai|ficus|foliage/i.test(hay);
+            return true;
+          };
+
+          const matchedRows = allPlantRows.filter(matchesPlantSubcat);
+          const finalRows = matchedRows.length > 0 ? matchedRows : allPlantRows;
+          products = finalRows.map(r => ({
+            _id: r.id,
+            slug: r.slug,
+            title: r.name,
+            price: Number(r.price || 0),
+            images: r.images.map(img => img.url)
+          }));
+        } else {
+          const rows = await prisma.product.findMany({
+            where: {
+              isVisible: true,
+              approvalStatus: 'approved',
+              categories: {
+                some: {
+                  category: {
+                    OR: [
+                      ...(category && (category._id || category.id) ? [{ id: category._id || category.id }] : []),
+                      { slug: { equals: candidateSlug, mode: 'insensitive' } },
+                      { name: { equals: entityName, mode: 'insensitive' } }
+                    ]
+                  }
+                }
+              }
+            },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              price: true,
+              images: {
+                select: { url: true },
+                orderBy: { isPrimary: 'desc' },
+                take: 1
+              }
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 120
+          });
+          products = rows.map(r => ({
+            _id: r.id,
+            slug: r.slug,
+            title: r.name,
+            price: Number(r.price || 0),
+            images: r.images.map(img => img.url)
+          }));
+        }
       } catch (e) {}
 
       if (products.length > 0) {
@@ -3859,6 +3946,115 @@ const resolvePublicRouteStatus = async (rawPath) => {
   return cacheAndReturn({ status: 404 });
 };
 
+// Idempotent startup repair: ensures every plant product in DB has clean, species-accurate
+// "plants in hyderabad" / "plants near me" SEO metadata (fixes corrupted bouquet overrides,
+// >60-char titles, empty imageAlt, and missing local plant keywords without modifying product data).
+const PLANT_SEO_SCHEMA_VERSION = 2;
+
+const repairPlantProductSeoInDb = async () => {
+  try {
+    const prisma = require('../config/prisma');
+    const plantProducts = await prisma.product.findMany({
+      where: {
+        isVisible: true,
+        categories: {
+          some: {
+            category: {
+              slug: {
+                in: ['plants', 'indoor-plants', 'outdoor-plants', 'garden-plants', 'live-plants', 'succulents', 'air-purifying']
+              }
+            }
+          }
+        }
+      },
+      include: {
+        images: { orderBy: { isPrimary: 'desc' }, take: 3 },
+        categories: { include: { category: { select: { name: true, slug: true } } } }
+      }
+    });
+
+    if (!plantProducts.length) return { checked: 0, updated: 0 };
+
+    let updatedCount = 0;
+    for (const prod of plantProducts) {
+      const existing = prod.seoSettings && typeof prod.seoSettings === 'object' ? prod.seoSettings : {};
+      const existingTitle = String(existing.seoTitle || existing.metaTitle || '').trim();
+      const existingAlt = String(existing.imageAlt || '').trim();
+      const existingKeywords = Array.isArray(existing.secondaryKeywords) ? existing.secondaryKeywords : [];
+      const hasCorruptedBouquet =
+        !/bouquet/i.test(prod.name || '') &&
+        /\bbouquet\b|flower\s+bouquet/i.test(
+          `${existingTitle} ${existing.h1 || ''} ${existing.focusKeyword || ''} ${existing.seoDescription || ''} ${existing.metaDescription || ''}`
+        );
+      const needsUpgrade =
+        existing.plantSeoVersion !== PLANT_SEO_SCHEMA_VERSION ||
+        hasCorruptedBouquet ||
+        !existingTitle ||
+        existingTitle.length > 60 ||
+        existingAlt.length < 10 ||
+        !existingKeywords.some((k) => /plants\s+near\s+me/i.test(String(k))) ||
+        !existingKeywords.some((k) => /plants\s+in\s+hyderabad/i.test(String(k)));
+
+      if (!needsUpgrade) continue;
+
+      const primaryCategoryName = prod.categories?.[0]?.category?.name || 'Plants';
+      const generated = generateProductSeo(
+        {
+          id: prod.id,
+          _id: prod.id,
+          name: prod.name,
+          title: prod.name,
+          description: prod.description || '',
+          category: primaryCategoryName,
+          price: Number(prod.price || 0),
+          slug: prod.slug,
+          images: (prod.images || []).map((img) => img.url)
+        },
+        null // Force clean species-accurate plant SEO generation
+      );
+
+      // Keep genuine custom alt text if it is non-empty and not corrupted bouquet text
+      const keepCustomAlt = !hasCorruptedBouquet && existingAlt.length >= 15 && !/bouquet/i.test(existingAlt);
+      const mergedSeo = {
+        ...existing,
+        focusKeyword: generated.focusKeyword,
+        secondaryKeywords: generated.secondaryKeywords,
+        seoTitle: generated.seoTitle,
+        metaTitle: generated.seoTitle,
+        seoDescription: generated.metaDescription,
+        metaDescription: generated.metaDescription,
+        h1: `${prod.name} in Hyderabad`.length <= 65 ? `${prod.name} in Hyderabad` : prod.name,
+        slug: existing.slug || generated.slug,
+        imageAlt: keepCustomAlt ? existingAlt : generated.imageAlt,
+        canonicalUrl: `${SITE_URL}/product/${prod.id}`,
+        ogImage: existing.ogImage || generated.ogImage || (prod.images?.[0]?.url || ''),
+        noindex: false,
+        isManual: true,
+        score: generated.score,
+        passed: generated.passed,
+        warnings: generated.warnings,
+        plantSeoVersion: PLANT_SEO_SCHEMA_VERSION,
+        updatedAt: new Date().toISOString()
+      };
+
+      await prisma.product.update({
+        where: { id: prod.id },
+        data: { seoSettings: mergedSeo }
+      });
+      updatedCount += 1;
+    }
+
+    if (updatedCount > 0) {
+      invalidateSitemapCache();
+      console.log(`🌿 Repaired & optimized plant SEO metadata for ${updatedCount}/${plantProducts.length} live plant products`);
+    }
+    return { checked: plantProducts.length, updated: updatedCount };
+  } catch (err) {
+    console.warn('⚠️ Plant product SEO startup repair skipped:', err.message);
+    return { checked: 0, updated: 0, error: err.message };
+  }
+};
+
 module.exports = {
   generateSitemapXml,
   generateSitemapIndexXml,
@@ -3877,6 +4073,7 @@ module.exports = {
   getSitemapData,
   resolveProductIdentifier,
   resolvePublicRouteStatus,
+  repairPlantProductSeoInDb,
   BRAND_NAME,
   SITE_URL,
   PHONE_NUMBER,

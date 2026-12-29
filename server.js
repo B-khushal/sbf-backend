@@ -328,6 +328,14 @@ const startServer = async () => {
       console.warn('⚠️ Promo code cleanup failed:', promoCleanErr.message);
     }
 
+    // Ensure all plant products have clean "plants in hyderabad" / "plants near me" SEO metadata
+    try {
+      const { repairPlantProductSeoInDb } = require('./services/seoService');
+      await repairPlantProductSeoInDb();
+    } catch (plantSeoErr) {
+      console.warn('⚠️ Plant SEO repair failed:', plantSeoErr.message);
+    }
+
     // Initialize default categories if none exist in Category collection
     try {
       const Category = require('./models/Category');
