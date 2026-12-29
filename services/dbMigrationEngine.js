@@ -722,6 +722,139 @@ class DbMigrationEngine extends EventEmitter {
   }
 
   /**
+   * Loads all unique constraint / unique index definitions on a destination table
+   * so secondary unique constraint conflicts (e.g. Order_orderNumber_key, User_email_key)
+   * can be resolved cleanly during upsert/skip/replace migrations.
+   */
+  async _getDestinationUniqueConstraints(destClient, schema, tblName) {
+    const map = new Map();
+    try {
+      const res = await destClient.query(`
+        SELECT
+          i.relname::text AS constraint_name,
+          ix.indisprimary AS is_primary,
+          ARRAY_AGG(a.attname::text ORDER BY k.ord) AS columns
+        FROM pg_class t
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        JOIN pg_index ix ON t.oid = ix.indrelid
+        JOIN pg_class i ON i.oid = ix.indexrelid
+        JOIN LATERAL unnest(ix.indkey::smallint[]) WITH ORDINALITY AS k(attnum, ord) ON true
+        JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+        WHERE n.nspname = $1
+          AND t.relname = $2
+          AND ix.indisunique = true
+        GROUP BY i.relname, ix.indisprimary;
+      `, [schema, tblName]);
+
+      for (const r of res.rows || []) {
+        if (!r.constraint_name) continue;
+        let cols = r.columns;
+        if (typeof cols === 'string') {
+          cols = cols.replace(/^\{|\}$/g, '').split(',').map(s => s.replace(/^"|"$/g, '').trim()).filter(Boolean);
+        }
+        if (!Array.isArray(cols) || cols.length === 0) continue;
+        map.set(r.constraint_name, {
+          name: r.constraint_name,
+          isPrimary: Boolean(r.is_primary),
+          columns: cols,
+        });
+      }
+    } catch (e) {
+      // Fallback safely if pg_catalog introspection fails
+    }
+    return map;
+  }
+
+  /**
+   * Resolves a single row when a batch INSERT hits PostgreSQL 23505 (unique constraint violation)
+   * on a secondary unique index such as "Order_orderNumber_key", "User_email_key", "Product_slug_key", etc.
+   */
+  async _insertSingleRowSafe(destClient, schema, tblName, colNames, colMetaMap, row, validPkCols, strategy, uniqueConstraints) {
+    const quotedCols = colNames.map(c => `"${c}"`).join(', ');
+    const placeholders = colNames.map((_, idx) => `$${idx + 1}`).join(', ');
+    const params = colNames.map(col => this._serializeParamValue(row[col], colMetaMap.get(col)));
+
+    const buildRowSql = (conflictClause) =>
+      `INSERT INTO "${schema}"."${tblName}" (${quotedCols}) VALUES (${placeholders})${conflictClause};`;
+
+    if (strategy === 'skip') {
+      // ON CONFLICT DO NOTHING without target catches ALL unique constraints (PK + secondary)
+      await destClient.query(buildRowSql(' ON CONFLICT DO NOTHING'), params);
+      return;
+    }
+
+    let conflictClause = '';
+    if (validPkCols && validPkCols.length > 0) {
+      const quotedPk = validPkCols.map(p => `"${p}"`).join(', ');
+      const updateCols = colNames
+        .filter(c => !validPkCols.includes(c))
+        .map(c => `"${c}" = EXCLUDED."${c}"`)
+        .join(', ');
+      conflictClause = updateCols.length > 0
+        ? ` ON CONFLICT (${quotedPk}) DO UPDATE SET ${updateCols}`
+        : ` ON CONFLICT (${quotedPk}) DO NOTHING`;
+    }
+
+    try {
+      await destClient.query(buildRowSql(conflictClause), params);
+    } catch (rowErr) {
+      if (rowErr && rowErr.code === '23505') {
+        // Identify conflicting secondary unique constraint (e.g. Order_orderNumber_key)
+        const constraintName = rowErr.constraint;
+        const meta = constraintName ? uniqueConstraints.get(constraintName) : null;
+
+        if (meta && !meta.isPrimary && Array.isArray(meta.columns) && meta.columns.length > 0) {
+          const validUniqueCols = meta.columns.filter(c => colNames.includes(c));
+          if (validUniqueCols.length > 0) {
+            // Remove the stale conflicting row in destination that holds the same unique value
+            // under a different primary key, then retry the upsert cleanly.
+            const delConds = [];
+            const delParams = [];
+            let pIdx = 1;
+            for (const uCol of validUniqueCols) {
+              const uVal = this._serializeParamValue(row[uCol], colMetaMap.get(uCol));
+              if (uVal === null || uVal === undefined) {
+                delConds.push(`"${uCol}" IS NULL`);
+              } else {
+                delConds.push(`"${uCol}" = $${pIdx++}`);
+                delParams.push(uVal);
+              }
+            }
+            if (validPkCols && validPkCols.length > 0) {
+              const pkNotEqual = validPkCols.map(pk => {
+                delParams.push(this._serializeParamValue(row[pk], colMetaMap.get(pk)));
+                return `"${pk}" <> $${pIdx++}`;
+              });
+              delConds.push(`(${pkNotEqual.join(' OR ')})`);
+            }
+
+            try {
+              await destClient.query(
+                `DELETE FROM "${schema}"."${tblName}" WHERE ${delConds.join(' AND ')};`,
+                delParams
+              );
+              await destClient.query(buildRowSql(conflictClause), params);
+              return;
+            } catch (retryErr) {
+              if (retryErr && retryErr.code === '23505') {
+                // Final safe guard: skip duplicate row instead of aborting entire table
+                await destClient.query(buildRowSql(' ON CONFLICT DO NOTHING'), params);
+                return;
+              }
+              throw retryErr;
+            }
+          }
+        }
+
+        // Fallback for any other unique conflict: skip gracefully so table completes
+        await destClient.query(buildRowSql(' ON CONFLICT DO NOTHING'), params);
+        return;
+      }
+      throw rowErr;
+    }
+  }
+
+  /**
    * Generates and executes batch INSERT/UPSERT on destination
    */
   async _insertBatchIntoDestination(destClient, schema, tblName, colNames, colMetaMap, rows, pkCols, strategy) {
@@ -729,6 +862,8 @@ class DbMigrationEngine extends EventEmitter {
 
     // Respect PostgreSQL's 65,535 bind parameter limit by chunking wide tables safely
     const maxRowsPerQuery = Math.max(1, Math.floor(30000 / Math.max(1, colNames.length)));
+    const validPkCols = pkCols && pkCols.filter(p => colNames.includes(p));
+    let uniqueConstraintsCache = null;
 
     for (let start = 0; start < rows.length; start += maxRowsPerQuery) {
       const chunk = rows.slice(start, start + maxRowsPerQuery);
@@ -751,7 +886,6 @@ class DbMigrationEngine extends EventEmitter {
       let insertSql = `INSERT INTO "${schema}"."${tblName}" (${quotedCols}) VALUES \n  ${valuePlaceholders.join(',\n  ')}`;
 
       // Conflict strategy
-      const validPkCols = pkCols && pkCols.filter(p => colNames.includes(p));
       if (strategy === 'upsert' && validPkCols && validPkCols.length > 0) {
         const quotedPk = validPkCols.map(p => `"${p}"`).join(', ');
         const updateCols = colNames
@@ -764,20 +898,44 @@ class DbMigrationEngine extends EventEmitter {
         } else {
           insertSql += `\nON CONFLICT (${quotedPk}) DO NOTHING;`;
         }
-      } else if (strategy === 'skip' && validPkCols && validPkCols.length > 0) {
-        const quotedPk = validPkCols.map(p => `"${p}"`).join(', ');
-        insertSql += `\nON CONFLICT (${quotedPk}) DO NOTHING;`;
+      } else if (strategy === 'skip') {
+        insertSql += `\nON CONFLICT DO NOTHING;`;
       } else {
         insertSql += ';';
       }
 
-      // Execute with automatic retry on transient error
+      // Execute with automatic retry on transient error + deterministic 23505 secondary unique recovery
       let attempts = 0;
       while (attempts < 3) {
         try {
           await destClient.query(insertSql, flatParams);
           break;
         } catch (err) {
+          // PostgreSQL 23505 (unique_violation on secondary unique constraint like Order_orderNumber_key)
+          if (err && err.code === '23505') {
+            if (!uniqueConstraintsCache) {
+              uniqueConstraintsCache = await this._getDestinationUniqueConstraints(destClient, schema, tblName);
+            }
+            this.log(
+              `  ⚠️ Unique constraint conflict (${err.constraint || '23505'}) in "${schema}"."${tblName}" — resolving chunk row-by-row...`,
+              'warning'
+            );
+            for (const row of chunk) {
+              await this._insertSingleRowSafe(
+                destClient,
+                schema,
+                tblName,
+                colNames,
+                colMetaMap,
+                row,
+                validPkCols,
+                strategy,
+                uniqueConstraintsCache
+              );
+            }
+            break;
+          }
+
           attempts++;
           if (attempts >= 3) {
             throw err;
