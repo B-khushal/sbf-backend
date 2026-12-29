@@ -33,6 +33,7 @@ const {
   getSharePreview,
   getVideoSitemap,
   getProductsByOccasionSlug,
+  getHomepageOccasionsBundle,
   getOverviewStats,
   getProductsByCatalogType,
   executeBulkAction,
@@ -195,6 +196,11 @@ router.post('/merchandising/track', recordMerchandisingEvent);
 // @desc    Get products by category
 // @access  Public
 router.get('/category/:category', getProductsByCategory);
+
+// @route   GET /api/products/occasions-homepage-bundle
+// @desc    Single cached bundle of homepage occasions + top compact products
+// @access  Public
+router.get('/occasions-homepage-bundle', getHomepageOccasionsBundle);
 
 // @route   GET /api/products/by-occasion/:slug
 // @desc    Get products by occasion slug

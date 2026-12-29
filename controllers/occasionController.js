@@ -1,6 +1,17 @@
 const Occasion = require('../models/Occasion');
 const Product = require('../models/Product');
 
+const occasionsListCache = new Map();
+const OCCASIONS_LIST_CACHE_TTL_MS = 60 * 1000;
+
+const clearOccasionsCache = () => {
+  occasionsListCache.clear();
+  try {
+    const { invalidateOccasionCaches } = require('./productController');
+    if (typeof invalidateOccasionCaches === 'function') invalidateOccasionCaches();
+  } catch {}
+};
+
 const slugify = (text) => {
   return text
     .toString()
@@ -16,14 +27,22 @@ const slugify = (text) => {
 // @access  Public
 const getOccasions = async (req, res) => {
   try {
+    const isHomepage = req.query.homepage === 'true';
+    const cacheKey = isHomepage ? 'homepage' : 'all';
+    const cached = occasionsListCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < OCCASIONS_LIST_CACHE_TTL_MS) {
+      res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+      return res.json(cached.data);
+    }
+
     const filter = { status: 'active' };
-    
-    // Support visible on homepage filtering if requested
-    if (req.query.homepage === 'true') {
+    if (isHomepage) {
       filter.visibleOnHomepage = true;
     }
     
     const occasions = await Occasion.find(filter).sort({ displayOrder: 1, name: 1 });
+    occasionsListCache.set(cacheKey, { data: occasions, at: Date.now() });
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
     res.json(occasions);
   } catch (error) {
     console.error('Error fetching occasions:', error);
@@ -77,6 +96,7 @@ const createOccasion = async (req, res) => {
       seoDescription: seoDescription || ''
     });
 
+    clearOccasionsCache();
     res.status(201).json(occasion);
   } catch (error) {
     console.error('Error creating occasion:', error);
@@ -129,6 +149,7 @@ const updateOccasion = async (req, res) => {
     if (seoDescription !== undefined) occasion.seoDescription = seoDescription;
 
     const updatedOccasion = await occasion.save();
+    clearOccasionsCache();
     res.json(updatedOccasion);
   } catch (error) {
     console.error('Error updating occasion:', error);
@@ -153,6 +174,7 @@ const deleteOccasion = async (req, res) => {
     );
 
     await Occasion.deleteOne({ _id: occasion._id });
+    clearOccasionsCache();
     res.json({ message: 'Occasion deleted and removed from associated products' });
   } catch (error) {
     console.error('Error deleting occasion:', error);

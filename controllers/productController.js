@@ -9,6 +9,95 @@ const mongoose = require('mongoose');
 const ActivityLog = require('../models/ActivityLog');
 const prisma = require('../config/prisma');
 const merchandisingService = require('../services/merchandisingService');
+const {
+  normalizeOccasionSlug,
+  scoreCuratedOccasionMatch,
+  toCompactProductCard,
+} = require('../utils/occasionMatcher');
+
+// Shared in-memory caches for blazing-fast Shop by Occasion & occasion landing pages
+const OCCASION_CACHE_TTL_MS = 60 * 1000;
+let occasionCatalogSnapshot = null;
+let occasionCatalogSnapshotAt = 0;
+let occasionCatalogSnapshotInFlight = null;
+const occasionResponseCache = new Map();
+const homepageOccasionsBundleCache = new Map();
+
+const invalidateOccasionCaches = () => {
+  occasionCatalogSnapshot = null;
+  occasionCatalogSnapshotAt = 0;
+  occasionResponseCache.clear();
+  homepageOccasionsBundleCache.clear();
+};
+
+const loadOccasionCatalogSnapshot = async () => {
+  const now = Date.now();
+  if (occasionCatalogSnapshot && now - occasionCatalogSnapshotAt < OCCASION_CACHE_TTL_MS) {
+    return occasionCatalogSnapshot;
+  }
+  if (occasionCatalogSnapshotInFlight) {
+    return occasionCatalogSnapshotInFlight;
+  }
+
+  occasionCatalogSnapshotInFlight = (async () => {
+    const Occasion = require('../models/Occasion');
+    const Category = require('../models/Category');
+
+    const [rawProducts, allCategories, allOccasions, links] = await Promise.all([
+      Product.find({}),
+      Category.find({}),
+      Occasion.find({ status: 'active' }).sort({ displayOrder: 1, name: 1 }),
+      loadCategoryAndOccasionLinks(),
+    ]);
+
+    const visibleProducts = (rawProducts || []).filter((p) => !p.hidden && p.isVisible !== false);
+    // Pre-attach review stats in a single batched DB query for the entire catalog
+    const allProducts = await addReviewStats(visibleProducts);
+
+    const cakesParent = (allCategories || []).find(
+      (c) => c.slug === 'cakes' || (c.name && c.name.toLowerCase() === 'cakes')
+    );
+    const cakesParentId = cakesParent
+      ? String(cakesParent.id || cakesParent._id)
+      : '6a61de1b59b09c0ea42c416c';
+    const cakeSubcatIds = new Set(
+      (allCategories || [])
+        .filter((c) => String(c.parentId) === cakesParentId)
+        .map((c) => String(c.id || c._id))
+    );
+
+    const occasionBySlug = new Map();
+    const categoryBySlug = new Map();
+    for (const occ of allOccasions || []) {
+      const obj = typeof occ.toObject === 'function' ? occ.toObject() : occ;
+      if (obj && obj.slug) occasionBySlug.set(String(obj.slug).toLowerCase(), obj);
+    }
+    for (const cat of allCategories || []) {
+      const obj = typeof cat.toObject === 'function' ? cat.toObject() : cat;
+      if (obj && obj.slug) categoryBySlug.set(String(obj.slug).toLowerCase(), obj);
+    }
+
+    const snapshot = {
+      allProducts,
+      allCategories: allCategories || [],
+      allOccasions: (allOccasions || []).map((o) => (typeof o.toObject === 'function' ? o.toObject() : o)),
+      occasionBySlug,
+      categoryBySlug,
+      pcMap: links.pcMap,
+      poMap: links.poMap,
+      cakesParentId,
+      cakeSubcatIds,
+    };
+
+    occasionCatalogSnapshot = snapshot;
+    occasionCatalogSnapshotAt = Date.now();
+    return snapshot;
+  })().finally(() => {
+    occasionCatalogSnapshotInFlight = null;
+  });
+
+  return occasionCatalogSnapshotInFlight;
+};
 
 // Helper function to clean product data before saving
 const cleanProductData = (product) => {
@@ -1763,41 +1852,84 @@ const getProductsForSectionQuery = (section) => {
   return query;
 };
 
-// Helper to fetch products for a specific occasion by slug or name
-const getProductsForOccasion = async (slug) => {
-  const Occasion = require('../models/Occasion');
-  const Category = require('../models/Category');
+// Helper to fetch products for a specific occasion by slug or name (cached + curated relevance)
+const getProductsForOccasion = async (slug, existingSnapshot = null) => {
+  const snapshot = existingSnapshot || (await loadOccasionCatalogSnapshot());
+  const rawSlug = String(slug || '').toLowerCase().trim();
+  const cleanSlug = normalizeOccasionSlug(rawSlug);
 
-  const cleanSlug = (slug || '').toLowerCase().trim();
-  let occasionDoc = await Occasion.findOne({ slug: cleanSlug });
-  let occasionData = occasionDoc ? (typeof occasionDoc.toObject === 'function' ? occasionDoc.toObject() : occasionDoc) : null;
+  let occasionData =
+    snapshot.occasionBySlug.get(rawSlug) ||
+    snapshot.occasionBySlug.get(cleanSlug) ||
+    null;
   let isOccasion = true;
 
   if (!occasionData) {
-    const cat = await Category.findOne({ slug: cleanSlug });
+    const cat =
+      snapshot.categoryBySlug.get(rawSlug) ||
+      snapshot.categoryBySlug.get(cleanSlug) ||
+      null;
     if (cat) {
-      occasionData = typeof cat.toObject === 'function' ? cat.toObject() : cat;
+      occasionData = cat;
       isOccasion = false;
     }
   }
 
-  const allProducts = (await Product.find({})).filter(p => !p.hidden && p.isVisible !== false);
-  const allCategories = await Category.find({});
-  const { pcMap, poMap } = await loadCategoryAndOccasionLinks();
-
-  const cakesParent = allCategories.find(c => c.slug === 'cakes' || (c.name && c.name.toLowerCase() === 'cakes'));
-  const cakesParentId = cakesParent ? String(cakesParent.id || cakesParent._id) : '6a61de1b59b09c0ea42c416c';
-  const cakeSubcatIds = new Set(allCategories.filter(c => String(c.parentId) === cakesParentId).map(c => String(c.id || c._id)));
-
   const catOrOcc = occasionData || { slug: cleanSlug, name: cleanSlug.replace(/-/g, ' ') };
+  const matcherCtx = {
+    pcMap: snapshot.pcMap,
+    poMap: snapshot.poMap,
+    cakesParentId: snapshot.cakesParentId,
+    cakeSubcatIds: snapshot.cakeSubcatIds,
+    isOccasion,
+  };
 
-  return allProducts.filter(p => matchProductToCategoryOrOccasion(p, catOrOcc, {
-    pcMap,
-    poMap,
-    cakesParentId,
-    cakeSubcatIds,
-    isOccasion
-  }));
+  // 1. Collect explicit DB / taxonomy matches (filtering out sympathy products from joyful occasions)
+  const explicitMatches = [];
+  const seenIds = new Set();
+  const scoredCurated = [];
+
+  for (const p of snapshot.allProducts) {
+    const pid = String(p._id || p.id);
+    const curatedScore = isOccasion ? scoreCuratedOccasionMatch(p, cleanSlug) : 0;
+    const isExplicit = matchProductToCategoryOrOccasion(p, catOrOcc, matcherCtx);
+
+    // Prevent sympathy/condolence wreaths from leaking into celebratory occasions
+    if (isOccasion && cleanSlug !== 'sympathy' && curatedScore === 0 && String(p.category || '').toLowerCase() === 'sympathy') {
+      continue;
+    }
+
+    if (isExplicit) {
+      explicitMatches.push(p);
+      seenIds.add(pid);
+    } else if (isOccasion && curatedScore > 0) {
+      scoredCurated.push({ product: p, score: curatedScore });
+    }
+  }
+
+  // 2. For occasions with few or zero explicitly tagged products (e.g. Housewarming,
+  // Wedding, Get Well Soon, Congratulations, Thank You, Mother's/Father's Day, Diwali, etc.),
+  // enrich with genuinely relevant curated live catalog products sorted by relevance score.
+  if (isOccasion && scoredCurated.length > 0) {
+    scoredCurated.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const featDiff = (b.product.isFeatured ? 1 : 0) - (a.product.isFeatured ? 1 : 0);
+      if (featDiff !== 0) return featDiff;
+      return new Date(b.product.createdAt || 0).getTime() - new Date(a.product.createdAt || 0).getTime();
+    });
+
+    // Keep explicit matches first, then add curated relevant products up to a rich curated cap
+    const targetCap = Math.max(explicitMatches.length, 36);
+    for (const item of scoredCurated) {
+      if (explicitMatches.length >= targetCap) break;
+      const pid = String(item.product._id || item.product.id);
+      if (seenIds.has(pid)) continue;
+      seenIds.add(pid);
+      explicitMatches.push(item.product);
+    }
+  }
+
+  return explicitMatches;
 };
 
 // Helper to get display order sequence number of a product for a given section
@@ -2922,38 +3054,100 @@ const getVideoSitemap = async (req, res) => {
 };
 
 // @desc    Get products by occasion slug
+// @route   GET /api/products/occasions-homepage-bundle
+// @desc    Single ultra-fast cached bundle of all homepage occasions + top compact products per tab
+// @access  Public
+const getHomepageOccasionsBundle = async (req, res) => {
+  try {
+    const limitNum = Math.min(24, Math.max(1, parseInt(req.query.limit, 10) || 15));
+    const cacheKey = `home_bundle_${limitNum}`;
+    const now = Date.now();
+    const cached = homepageOccasionsBundleCache.get(cacheKey);
+
+    if (cached && now - cached.at < OCCASION_CACHE_TTL_MS) {
+      res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+      return res.json(cached.payload);
+    }
+
+    const snapshot = await loadOccasionCatalogSnapshot();
+    const homepageOccasions = snapshot.allOccasions.filter(
+      (occ) => occ && occ.isActive !== false && occ.visibleOnHomepage === true && occ.slug
+    );
+
+    const productsBySlug = {};
+    const totalsBySlug = {};
+
+    await Promise.all(
+      homepageOccasions.map(async (occ) => {
+        const slug = String(occ.slug).toLowerCase();
+        const matched = await getProductsForOccasion(slug, snapshot);
+        const sorted = await applySavedSortingToProducts(matched, `occasion:${slug}`);
+        totalsBySlug[slug] = sorted.length;
+        productsBySlug[slug] = sorted.slice(0, limitNum).map(toCompactProductCard);
+      })
+    );
+
+    const payload = {
+      occasions: homepageOccasions,
+      productsBySlug,
+      totalsBySlug,
+    };
+
+    homepageOccasionsBundleCache.set(cacheKey, { payload, at: Date.now() });
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+    res.json(payload);
+  } catch (error) {
+    console.error('Error building homepage occasions bundle:', error);
+    res.status(500).json({ message: 'Error loading homepage occasions bundle', error: error.message });
+  }
+};
+
 // @route   GET /api/products/by-occasion/:slug
 // @access  Public
 const getProductsByOccasionSlug = async (req, res) => {
   try {
-    const { slug } = req.params;
-    const Occasion = require('../models/Occasion');
-    const Category = require('../models/Category');
+    const rawSlug = String(req.params.slug || '').toLowerCase().trim();
+    const canonicalSlug = normalizeOccasionSlug(rawSlug);
+    const limitNum = req.query.limit ? Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 0)) : 0;
+    const isCompact = req.query.compact === 'true' || req.query.compact === '1';
 
-    let occasionDoc = await Occasion.findOne({ slug: slug.toLowerCase() });
-    let occasionData = occasionDoc ? (typeof occasionDoc.toObject === 'function' ? occasionDoc.toObject() : occasionDoc) : null;
+    const cacheKey = `${canonicalSlug}|l:${limitNum}|c:${isCompact ? 1 : 0}`;
+    const cached = occasionResponseCache.get(cacheKey);
+    if (cached && Date.now() - cached.at < OCCASION_CACHE_TTL_MS) {
+      res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+      return res.json(cached.payload);
+    }
+
+    const snapshot = await loadOccasionCatalogSnapshot();
+
+    let occasionData =
+      snapshot.occasionBySlug.get(rawSlug) ||
+      snapshot.occasionBySlug.get(canonicalSlug) ||
+      null;
 
     if (!occasionData) {
-      const cat = await Category.findOne({ slug: slug.toLowerCase() });
+      const cat =
+        snapshot.categoryBySlug.get(rawSlug) ||
+        snapshot.categoryBySlug.get(canonicalSlug) ||
+        null;
       if (cat) {
-        const catObj = typeof cat.toObject === 'function' ? cat.toObject() : cat;
         occasionData = {
-          _id: catObj._id || catObj.id,
-          id: catObj._id || catObj.id,
-          name: catObj.name,
-          slug: catObj.slug,
-          description: catObj.description || `Explore our beautiful ${catObj.name} collection`,
-          image: catObj.image || null,
-          icon: catObj.icon || 'Gift',
-          banner: catObj.banner || null
+          _id: cat._id || cat.id,
+          id: cat._id || cat.id,
+          name: cat.name,
+          slug: cat.slug,
+          description: cat.description || `Explore our beautiful ${cat.name} collection`,
+          image: cat.image || null,
+          icon: cat.icon || 'Gift',
+          banner: cat.banner || null
         };
       } else {
-        const formattedTitle = slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        const formattedTitle = canonicalSlug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
         occasionData = {
-          _id: slug,
-          id: slug,
+          _id: canonicalSlug,
+          id: canonicalSlug,
           name: formattedTitle,
-          slug: slug,
+          slug: canonicalSlug,
           description: `Explore our beautiful ${formattedTitle} collection`,
           image: null,
           icon: 'Gift',
@@ -2962,17 +3156,22 @@ const getProductsByOccasionSlug = async (req, res) => {
       }
     }
 
-    const matchingProducts = (await getProductsForOccasion(slug)).filter(p => !p.hidden);
+    const matchingProducts = await getProductsForOccasion(canonicalSlug, snapshot);
+    const sortedProducts = await applySavedSortingToProducts(matchingProducts, `occasion:${canonicalSlug}`);
 
-    // Keep exact matching products without fallback slice so empty occasions return empty list
-    const sortedProducts = await applySavedSortingToProducts(matchingProducts, `occasion:${slug}`);
-    const productsWithReviews = await addReviewStats(sortedProducts);
+    const total = sortedProducts.length;
+    const sliced = limitNum > 0 ? sortedProducts.slice(0, limitNum) : sortedProducts;
+    const finalProducts = isCompact ? sliced.map(toCompactProductCard) : sliced.map(toCompactProductCard);
 
-    res.json({
+    const payload = {
       occasion: occasionData,
-      products: productsWithReviews,
-      total: productsWithReviews.length
-    });
+      products: finalProducts,
+      total
+    };
+
+    occasionResponseCache.set(cacheKey, { payload, at: Date.now() });
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
+    res.json(payload);
   } catch (error) {
     console.error('Error fetching products by occasion:', error);
     res.status(500).json({ message: 'Error fetching products by occasion', error: error.message });
@@ -3635,6 +3834,8 @@ module.exports = {
   updateProduct,
   deleteProduct,
   getProductsByOccasionSlug,
+  getHomepageOccasionsBundle,
+  invalidateOccasionCaches,
   createProductReview,
   getTopProducts,
   getFeaturedProducts,
