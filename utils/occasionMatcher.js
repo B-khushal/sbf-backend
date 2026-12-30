@@ -275,11 +275,21 @@ const scoreCuratedOccasionMatch = (product, rawSlug) => {
     }
 
     case 'new-year': {
-      if (/\b(celebration|grand|royal|majestic|golden|sunshine|imperial|hamper|ferrero)\b/i.test(f.title)) {
-        return 88;
+      // Exclude mismatched baby, birthday, milestone-number, or anniversary-specific items
+      if (/\b(it'?s\s*a\s*(boy|girl)|baby|birthday|anniversary|jubilee|number\s*(balloon|stand|rose)|letter\s*basket|photo\s*edition|teddy)\b/i.test(f.title)) {
+        return 0;
       }
-      if (isCombo(f) || isCake(f) || isPlant(f) || isVase(f)) return 80;
-      if (isBasket(f) || isChocolate(f)) return 72;
+      if (/\b(midnight|moonlight|chocolate\s*celebration|grand\s*celebration|golden\s*ferrero|grand\s*ferrero|royal\s*indulgence|bloom\s*royale|crystal\s*vase|blue\s*hydrangea)\b/i.test(f.title)) {
+        return 98;
+      }
+      if (isCake(f)) return 94;
+      if (isCombo(f) && !/\banniversary\b/i.test(f.cat)) return 90;
+      if (isChocolate(f)) return 88;
+      if (isPlant(f)) return 86;
+      if (isVase(f)) return 84;
+      if (/\b(ivory\s*orchid|golden\s*sunshine|golden\s*delight|sunflower|royal\s*harmony|classic\s*harmony|imperial|majestic|royal\s*80)\b/i.test(f.title)) {
+        return 80;
+      }
       return 0;
     }
 

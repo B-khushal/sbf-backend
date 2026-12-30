@@ -336,6 +336,14 @@ const startServer = async () => {
       console.warn('⚠️ Plant SEO repair failed:', plantSeoErr.message);
     }
 
+    // Ensure every active occasion has its dedicated Cloudinary editorial image populated
+    try {
+      const { syncOccasionCloudinaryImagesInDb } = require('./utils/occasionCloudinaryMedia');
+      await syncOccasionCloudinaryImagesInDb();
+    } catch (occImgErr) {
+      console.warn('⚠️ Occasion Cloudinary image sync failed:', occImgErr.message);
+    }
+
     // Initialize default categories if none exist in Category collection
     try {
       const Category = require('./models/Category');

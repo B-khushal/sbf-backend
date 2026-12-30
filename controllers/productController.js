@@ -1919,7 +1919,7 @@ const getProductsForOccasion = async (slug, existingSnapshot = null) => {
     });
 
     // Keep explicit matches first, then add curated relevant products up to a rich curated cap
-    const targetCap = Math.max(explicitMatches.length, 36);
+    const targetCap = Math.max(explicitMatches.length, cleanSlug === 'new-year' ? 48 : 36);
     for (const item of scoredCurated) {
       if (explicitMatches.length >= targetCap) break;
       const pid = String(item.product._id || item.product.id);
@@ -3083,8 +3083,12 @@ const getVideoSitemap = async (req, res) => {
 };
 
 // Extract unique visual photography & live pricing metadata for an occasion
+const { getDefaultOccasionCloudinaryImage } = require('../utils/occasionCloudinaryMedia');
+
 const enrichOccasionWithVisuals = (occ, sortedProducts = [], usedCoverUrls = new Set()) => {
   const base = typeof occ?.toObject === 'function' ? occ.toObject() : { ...(occ || {}) };
+  const slugKey = String(base.slug || '').toLowerCase().trim();
+  const cloudinaryEditorial = getDefaultOccasionCloudinaryImage(slugKey);
   const adminThumb = String(base.thumbnail || '').trim();
   const adminImage = String(base.image || '').trim();
   const adminBanner = String(base.banner || '').trim();
@@ -3111,14 +3115,17 @@ const enrichOccasionWithVisuals = (occ, sortedProducts = [], usedCoverUrls = new
   let autoCover = productImages.find((u) => !usedCoverUrls.has(u)) || productImages[0] || '';
   if (autoCover) usedCoverUrls.add(autoCover);
 
-  const coverImage = adminThumb || adminImage || adminBanner || autoCover;
-  const heroBanner = adminBanner || adminImage || adminThumb || autoCover;
+  const coverImage = adminThumb || adminImage || adminBanner || cloudinaryEditorial || autoCover;
+  const heroBanner = adminBanner || adminImage || adminThumb || cloudinaryEditorial || autoCover;
   const galleryImages = Array.from(
-    new Set([adminBanner, adminThumb, adminImage, ...productImages].filter((u) => typeof u === 'string' && u.trim().length > 0))
+    new Set([adminBanner, adminThumb, adminImage, cloudinaryEditorial, ...productImages].filter((u) => typeof u === 'string' && u.trim().length > 0))
   ).slice(0, 4);
 
   return {
     ...base,
+    thumbnail: adminThumb || cloudinaryEditorial || '',
+    banner: adminBanner || cloudinaryEditorial || '',
+    image: adminImage || cloudinaryEditorial || null,
     coverImage,
     heroBanner,
     galleryImages,
