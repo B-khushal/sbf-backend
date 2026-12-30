@@ -1929,6 +1929,35 @@ const getProductsForOccasion = async (slug, existingSnapshot = null) => {
     }
   }
 
+  // 3. For newly created custom occasions in Admin without explicit product links yet,
+  // surface relevant non-sympathy featured bouquets/gifts so no active occasion page is ever empty.
+  if (isOccasion && explicitMatches.length === 0) {
+    const customTokens = cleanSlug.split('-').filter((w) => w.length >= 3);
+    const fallbackPool = snapshot.allProducts.filter((p) => {
+      if (cleanSlug !== 'sympathy' && String(p.category || '').toLowerCase() === 'sympathy') {
+        return false;
+      }
+      return true;
+    });
+    const tokenHits = customTokens.length > 0
+      ? fallbackPool.filter((p) => {
+          const hay = `${p.title || p.name || ''} ${p.category || ''} ${(Array.isArray(p.tags) ? p.tags.join(' ') : '')}`.toLowerCase();
+          return customTokens.some((tok) => hay.includes(tok));
+        })
+      : [];
+    const chosen = (tokenHits.length >= 6 ? tokenHits : fallbackPool)
+      .slice()
+      .sort((a, b) => ((b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0)) || (Number(b.rating || 0) - Number(a.rating || 0)))
+      .slice(0, 24);
+    for (const p of chosen) {
+      const pid = String(p._id || p.id);
+      if (!seenIds.has(pid)) {
+        seenIds.add(pid);
+        explicitMatches.push(p);
+      }
+    }
+  }
+
   return explicitMatches;
 };
 
@@ -3053,14 +3082,60 @@ const getVideoSitemap = async (req, res) => {
   }
 };
 
+// Extract unique visual photography & live pricing metadata for an occasion
+const enrichOccasionWithVisuals = (occ, sortedProducts = [], usedCoverUrls = new Set()) => {
+  const base = typeof occ?.toObject === 'function' ? occ.toObject() : { ...(occ || {}) };
+  const adminThumb = String(base.thumbnail || '').trim();
+  const adminImage = String(base.image || '').trim();
+  const adminBanner = String(base.banner || '').trim();
+
+  const productImages = [];
+  const seenProdImg = new Set();
+  let minPrice = Infinity;
+
+  for (const p of sortedProducts) {
+    const rawPrice = Number(p.discount > 0 ? Math.round(Number(p.price || 0) * (1 - Number(p.discount) / 100)) : p.price || 0);
+    if (rawPrice > 0 && rawPrice < minPrice) minPrice = rawPrice;
+
+    const imgCandidate =
+      (Array.isArray(p.images) && p.images.find((u) => typeof u === 'string' && u.trim().length > 0)) ||
+      (typeof p.image === 'string' && p.image.trim()) ||
+      '';
+    if (imgCandidate && !seenProdImg.has(imgCandidate)) {
+      seenProdImg.add(imgCandidate);
+      productImages.push(imgCandidate);
+    }
+    if (productImages.length >= 8) break;
+  }
+
+  let autoCover = productImages.find((u) => !usedCoverUrls.has(u)) || productImages[0] || '';
+  if (autoCover) usedCoverUrls.add(autoCover);
+
+  const coverImage = adminThumb || adminImage || adminBanner || autoCover;
+  const heroBanner = adminBanner || adminImage || adminThumb || autoCover;
+  const galleryImages = Array.from(
+    new Set([adminBanner, adminThumb, adminImage, ...productImages].filter((u) => typeof u === 'string' && u.trim().length > 0))
+  ).slice(0, 4);
+
+  return {
+    ...base,
+    coverImage,
+    heroBanner,
+    galleryImages,
+    productCount: sortedProducts.length,
+    startingPrice: Number.isFinite(minPrice) && minPrice > 0 ? minPrice : null,
+  };
+};
+
 // @desc    Get products by occasion slug
 // @route   GET /api/products/occasions-homepage-bundle
-// @desc    Single ultra-fast cached bundle of all homepage occasions + top compact products per tab
+// @desc    Single ultra-fast cached bundle of all active occasions + top compact products & curated visuals per occasion
 // @access  Public
 const getHomepageOccasionsBundle = async (req, res) => {
   try {
     const limitNum = Math.min(24, Math.max(1, parseInt(req.query.limit, 10) || 15));
-    const cacheKey = `home_bundle_${limitNum}`;
+    const includeAll = req.query.homepageOnly !== 'true';
+    const cacheKey = `home_bundle_${limitNum}_${includeAll ? 'all' : 'hp'}`;
     const now = Date.now();
     const cached = homepageOccasionsBundleCache.get(cacheKey);
 
@@ -3070,25 +3145,33 @@ const getHomepageOccasionsBundle = async (req, res) => {
     }
 
     const snapshot = await loadOccasionCatalogSnapshot();
-    const homepageOccasions = snapshot.allOccasions.filter(
-      (occ) => occ && occ.isActive !== false && occ.visibleOnHomepage === true && occ.slug
-    );
+    const activeOccasions = snapshot.allOccasions
+      .filter((occ) => occ && occ.isActive !== false && occ.slug && (includeAll || occ.visibleOnHomepage === true))
+      .sort((a, b) => (Number(a.displayOrder ?? 999) - Number(b.displayOrder ?? 999)) || String(a.name || '').localeCompare(String(b.name || '')));
 
     const productsBySlug = {};
     const totalsBySlug = {};
+    const matchedBySlug = {};
 
     await Promise.all(
-      homepageOccasions.map(async (occ) => {
+      activeOccasions.map(async (occ) => {
         const slug = String(occ.slug).toLowerCase();
         const matched = await getProductsForOccasion(slug, snapshot);
         const sorted = await applySavedSortingToProducts(matched, `occasion:${slug}`);
+        matchedBySlug[slug] = sorted;
         totalsBySlug[slug] = sorted.length;
         productsBySlug[slug] = sorted.slice(0, limitNum).map(toCompactProductCard);
       })
     );
 
+    const usedCoverUrls = new Set();
+    const enrichedOccasions = activeOccasions.map((occ) => {
+      const slug = String(occ.slug).toLowerCase();
+      return enrichOccasionWithVisuals(occ, matchedBySlug[slug] || [], usedCoverUrls);
+    });
+
     const payload = {
-      occasions: homepageOccasions,
+      occasions: enrichedOccasions,
       productsBySlug,
       totalsBySlug,
     };
@@ -3162,9 +3245,10 @@ const getProductsByOccasionSlug = async (req, res) => {
     const total = sortedProducts.length;
     const sliced = limitNum > 0 ? sortedProducts.slice(0, limitNum) : sortedProducts;
     const finalProducts = isCompact ? sliced.map(toCompactProductCard) : sliced.map(toCompactProductCard);
+    const enrichedOccasion = enrichOccasionWithVisuals(occasionData, sortedProducts);
 
     const payload = {
-      occasion: occasionData,
+      occasion: enrichedOccasion,
       products: finalProducts,
       total
     };

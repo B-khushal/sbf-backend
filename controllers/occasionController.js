@@ -68,7 +68,22 @@ const getAdminOccasions = async (req, res) => {
 // @access  Private/Admin
 const createOccasion = async (req, res) => {
   try {
-    const { name, slug, icon, banner, thumbnail, accentColor, displayOrder, status, featured, visibleOnHomepage, seoTitle, seoDescription } = req.body;
+    const {
+      name,
+      slug,
+      description,
+      image,
+      icon,
+      banner,
+      thumbnail,
+      accentColor,
+      displayOrder,
+      status,
+      featured,
+      visibleOnHomepage,
+      seoTitle,
+      seoDescription
+    } = req.body;
     
     if (!name) {
       return res.status(400).json({ message: 'Name is required' });
@@ -84,6 +99,8 @@ const createOccasion = async (req, res) => {
     const occasion = await Occasion.create({
       name,
       slug: generatedSlug,
+      description: description || null,
+      image: image || thumbnail || null,
       icon: icon || 'Gift',
       banner: banner || '',
       thumbnail: thumbnail || '',
@@ -114,7 +131,22 @@ const updateOccasion = async (req, res) => {
       return res.status(404).json({ message: 'Occasion not found' });
     }
 
-    const { name, slug, icon, banner, thumbnail, accentColor, displayOrder, status, featured, visibleOnHomepage, seoTitle, seoDescription } = req.body;
+    const {
+      name,
+      slug,
+      description,
+      image,
+      icon,
+      banner,
+      thumbnail,
+      accentColor,
+      displayOrder,
+      status,
+      featured,
+      visibleOnHomepage,
+      seoTitle,
+      seoDescription
+    } = req.body;
 
     if (name) occasion.name = name;
     if (slug) {
@@ -137,6 +169,8 @@ const updateOccasion = async (req, res) => {
       }
     }
 
+    if (description !== undefined) occasion.description = description || null;
+    if (image !== undefined) occasion.image = image || null;
     if (icon !== undefined) occasion.icon = icon;
     if (banner !== undefined) occasion.banner = banner;
     if (thumbnail !== undefined) occasion.thumbnail = thumbnail;

@@ -2947,6 +2947,62 @@ const renderCrawlerHtml = async (reqPath) => {
             price: Number(r.price || 0),
             images: r.images.map(img => img.url)
           }));
+        } else if (occasion || cleanPath.startsWith('/occasions/')) {
+          const { scoreCuratedOccasionMatch } = require('../utils/occasionMatcher');
+          const allCatalogRows = await prisma.product.findMany({
+            where: { isVisible: true, approvalStatus: 'approved' },
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              price: true,
+              isFeatured: true,
+              images: {
+                select: { url: true },
+                orderBy: { isPrimary: 'desc' },
+                take: 1
+              },
+              categories: {
+                select: { category: { select: { name: true, slug: true } } }
+              },
+              occasions: {
+                select: { occasion: { select: { name: true, slug: true } } }
+              }
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 300
+          });
+
+          const scored = [];
+          for (const r of allCatalogRows) {
+            const catSlugs = (r.categories || []).map((c) => c.category?.slug || '').filter(Boolean);
+            const occSlugs = (r.occasions || []).map((o) => o.occasion?.slug || '').filter(Boolean);
+            const directMatch = occSlugs.some((s) => s.toLowerCase() === candidateSlug.toLowerCase());
+            const score = directMatch
+              ? 120
+              : scoreCuratedOccasionMatch(
+                  {
+                    title: r.name,
+                    name: r.name,
+                    category: catSlugs[0] || '',
+                    categories: catSlugs,
+                    occasions: occSlugs,
+                    price: Number(r.price || 0)
+                  },
+                  candidateSlug
+                );
+            if (score > 0) {
+              scored.push({ row: r, score });
+            }
+          }
+          scored.sort((a, b) => b.score - a.score || (b.row.isFeatured ? 1 : 0) - (a.row.isFeatured ? 1 : 0));
+          products = scored.slice(0, 36).map(({ row: r }) => ({
+            _id: r.id,
+            slug: r.slug,
+            title: r.name,
+            price: Number(r.price || 0),
+            images: r.images.map(img => img.url)
+          }));
         } else {
           const rows = await prisma.product.findMany({
             where: {
