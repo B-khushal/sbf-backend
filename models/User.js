@@ -11,10 +11,22 @@ class UserDocument {
       ? data.cart
       : Array.isArray(data.cartItems)
       ? data.cartItems.map(c => {
-          const cust = c.customizations && typeof c.customizations === 'object' ? c.customizations : {};
-          const isAddon = cust.isAddon || cust.productModel === 'AddonProduct';
-          const resolvedProdId = isAddon && cust.addonId ? cust.addonId : (c.productId || (c.product ? c.product.id || c.product._id : null));
-          const resolvedModel = cust.productModel || (isAddon ? 'AddonProduct' : 'Product');
+          const rawCust = c.customizations && typeof c.customizations === 'object' && !Array.isArray(c.customizations)
+            ? c.customizations
+            : {};
+          const isAddon = Boolean(rawCust.isAddon || rawCust.productModel === 'AddonProduct');
+          const resolvedProdId = isAddon && rawCust.addonId
+            ? rawCust.addonId
+            : (c.productId || (c.product ? c.product.id || c.product._id : null));
+          const resolvedModel = rawCust.productModel || (isAddon ? 'AddonProduct' : 'Product');
+          const restoredVariant = rawCust.__selectedVariant && typeof rawCust.__selectedVariant === 'object'
+            ? rawCust.__selectedVariant
+            : (c.variantId ? { id: c.variantId, label: c.variantId } : undefined);
+
+          // Strip internal persistence metadata so user customizations round-trip cleanly
+          const { productModel: _pm, addonId: _aid, isAddon: _ia, __selectedVariant: _sv, ...cleanCust } = rawCust;
+          const normalizedCust = Object.keys(cleanCust).length > 0 ? cleanCust : undefined;
+          const numericPrice = c.selectedPrice !== null && c.selectedPrice !== undefined ? Number(c.selectedPrice) : NaN;
 
           return {
             _id: c.id,
@@ -22,10 +34,10 @@ class UserDocument {
             productId: resolvedProdId,
             productModel: resolvedModel,
             product: c.product,
-            quantity: c.quantity || 1,
-            customizations: c.customizations,
-            customPrice: c.selectedPrice !== null && c.selectedPrice !== undefined ? Number(c.selectedPrice) : undefined,
-            selectedVariant: c.variantId
+            quantity: Math.max(1, parseInt(c.quantity, 10) || 1),
+            customizations: normalizedCust,
+            customPrice: Number.isFinite(numericPrice) ? numericPrice : undefined,
+            selectedVariant: restoredVariant
           };
         })
       : [];
@@ -191,10 +203,12 @@ class UserDocument {
         await prisma.cartItem.deleteMany({ where: { userId } });
         const defaultProduct = await prisma.product.findFirst({ select: { id: true } });
         const fallbackProductId = defaultProduct ? defaultProduct.id : null;
+        const usedCartIds = new Set();
 
-        for (const item of this.cart) {
+        for (let idx = 0; idx < this.cart.length; idx++) {
+          const item = this.cart[idx];
           if (!item || (!item.productId && !item.product)) continue;
-          const prodId = String(item.productId || (item.product ? item.product.id || item.product._id : ''));
+          const prodId = String(item.productId || (item.product ? item.product.id || item.product._id : '')).trim();
           if (!prodId) continue;
 
           let validProdId = prodId;
@@ -207,23 +221,56 @@ class UserDocument {
 
           if (!validProdId) continue;
 
-          const custObj = item.customizations && typeof item.customizations === 'object' ? item.customizations : {};
+          const rawCustObj =
+            item.customizations && typeof item.customizations === 'object' && !Array.isArray(item.customizations)
+              ? item.customizations
+              : {};
+          const { productModel: _pm, addonId: _aid, isAddon: _ia, __selectedVariant: _sv, ...cleanCustObj } = rawCustObj;
+
+          const variantObj =
+            item.selectedVariant && typeof item.selectedVariant === 'object'
+              ? item.selectedVariant
+              : typeof item.selectedVariant === 'string' && item.selectedVariant.trim()
+              ? { id: item.selectedVariant.trim(), label: item.selectedVariant.trim() }
+              : null;
+
+          const variantIdVal = variantObj
+            ? String(variantObj.id || variantObj.label || variantObj.title || '').trim() || null
+            : null;
+
           const customizationsData = {
-            ...custObj,
+            ...cleanCustObj,
             productModel: item.productModel || (isAddonItem ? 'AddonProduct' : 'Product'),
             addonId: prodId,
-            isAddon: isAddonItem || !productExists
+            isAddon: isAddonItem || !productExists,
+            ...(variantObj ? { __selectedVariant: variantObj } : {}),
           };
+
+          const rawCustomPrice =
+            item.customPrice !== undefined && item.customPrice !== null && item.customPrice !== ''
+              ? Number(item.customPrice)
+              : NaN;
+          const safeSelectedPrice =
+            Number.isFinite(rawCustomPrice) && rawCustomPrice >= 0 ? rawCustomPrice : undefined;
+
+          const safeQuantity = Math.max(1, parseInt(item.quantity, 10) || 1);
+
+          let cartItemId = String(item._id || item.id || '').trim();
+          if (!cartItemId || usedCartIds.has(cartItemId)) {
+            cartItemId = `cart_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 7)}`;
+          }
+          usedCartIds.add(cartItemId);
 
           try {
             await prisma.cartItem.create({
               data: {
-                id: item._id || item.id || `cart_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+                id: cartItemId,
                 userId: userId,
                 productId: validProdId,
-                quantity: parseInt(item.quantity || 1),
+                variantId: variantIdVal,
+                quantity: safeQuantity,
                 customizations: customizationsData,
-                selectedPrice: item.customPrice !== undefined ? parseFloat(item.customPrice) : undefined
+                selectedPrice: safeSelectedPrice
               }
             });
           } catch (itemErr) {

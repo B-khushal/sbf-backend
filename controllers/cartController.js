@@ -4,6 +4,48 @@ const AddonProduct = require('../models/AddonProduct');
 const ValentineSettings = require('../models/ValentineSettings');
 const { logActivity } = require('../utils/activityLogger');
 
+const sanitizeCustomizations = (raw) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const cleaned = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === 'productModel' || k === 'addonId' || k === 'isAddon' || k === '__selectedVariant') continue;
+    if (v !== undefined && v !== null && v !== '') {
+      cleaned[k] = v;
+    }
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+};
+
+const normalizeVariant = (raw) => {
+  if (!raw) return undefined;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed ? { label: trimmed } : undefined;
+  }
+  if (typeof raw !== 'object') return undefined;
+  const label = String(raw.label || raw.title || raw.name || raw.size || '').trim();
+  const id = raw.id || raw._id ? String(raw.id || raw._id).trim() : undefined;
+  const priceNum = Number(raw.price);
+  const stockNum = Number(raw.stock);
+  if (!label && !id) return undefined;
+  return {
+    ...(id ? { id } : {}),
+    ...(label ? { label } : {}),
+    ...(Number.isFinite(priceNum) && priceNum >= 0 ? { price: priceNum } : {}),
+    ...(Number.isFinite(stockNum) ? { stock: stockNum } : {}),
+  };
+};
+
+const canonicalJson = (val) => {
+  if (val === undefined || val === null) return 'null';
+  if (Array.isArray(val)) return `[${val.map(canonicalJson).join(',')}]`;
+  if (typeof val === 'object') {
+    const keys = Object.keys(val).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(val[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(val);
+};
+
 const mapCartItemsAsync = async (userWithCart) => {
   const rawCart = Array.isArray(userWithCart.cart) ? userWithCart.cart : [];
   const valentineSettings = await ValentineSettings.getSettings();
@@ -39,13 +81,16 @@ const mapCartItemsAsync = async (userWithCart) => {
       let variantBasePrice = prod.price || 0;
       let variantComparePrice = null;
       if (item.selectedVariant) {
-        if (typeof item.selectedVariant.price === 'number' && item.selectedVariant.price > 0) {
+        if (typeof item.selectedVariant.price === 'number' && Number.isFinite(item.selectedVariant.price) && item.selectedVariant.price > 0) {
           variantBasePrice = item.selectedVariant.price;
-        } else if (item.selectedVariant.label && Array.isArray(prod.priceVariants)) {
-          const matchV = prod.priceVariants.find(v => (v.label || v.name || v.size) === item.selectedVariant.label);
-          if (matchV && matchV.price) {
-            variantBasePrice = Number(matchV.price);
-            if (matchV.comparePrice) variantComparePrice = Number(matchV.comparePrice);
+        } else {
+          const variantLabel = item.selectedVariant.label || item.selectedVariant.title;
+          if (variantLabel && Array.isArray(prod.priceVariants)) {
+            const matchV = prod.priceVariants.find(v => (v.label || v.name || v.size) === variantLabel);
+            if (matchV && matchV.price) {
+              variantBasePrice = Number(matchV.price);
+              if (matchV.comparePrice) variantComparePrice = Number(matchV.comparePrice);
+            }
           }
         }
       }
@@ -53,8 +98,14 @@ const mapCartItemsAsync = async (userWithCart) => {
       originalPrice = variantComparePrice || variantBasePrice;
       const hasDirectDiscount = (prod.discountType === 'direct' || prod.discountType === 'fixed') && prod.discountPrice && prod.discountPrice > 0 && prod.discountPrice < prod.price;
 
-      if (item.customPrice !== undefined) {
-        price = item.customPrice;
+      const hasValidCustomPrice =
+        item.customPrice !== undefined &&
+        item.customPrice !== null &&
+        Number.isFinite(Number(item.customPrice)) &&
+        Number(item.customPrice) >= 0;
+
+      if (hasValidCustomPrice) {
+        price = Number(item.customPrice);
       } else if (hasDirectDiscount) {
         if (item.selectedVariant && prod.price > 0 && Math.abs(variantBasePrice - prod.price) > 0.01) {
           const directRatio = prod.discountPrice / prod.price;
@@ -131,13 +182,30 @@ const getCart = async (req, res) => {
 
 const addToCart = async (req, res) => {
   try {
-    const { productId, quantity = 1, customizations, customPrice, selectedVariant, productModel = 'Product' } = req.body;
+    const {
+      productId,
+      quantity: rawQuantity = 1,
+      customizations: rawCustomizations,
+      customPrice: rawCustomPrice,
+      selectedVariant: rawSelectedVariant,
+      productModel = 'Product'
+    } = req.body || {};
 
-    if (!productId) {
+    if (!productId || typeof productId !== 'string' && typeof productId !== 'number') {
       return res.status(400).json({ message: 'Product ID is required' });
     }
 
-    let resolvedProductId = productId;
+    const quantity = Math.max(1, Math.min(99, parseInt(rawQuantity, 10) || 1));
+    const customizations = sanitizeCustomizations(rawCustomizations);
+    const selectedVariant = normalizeVariant(rawSelectedVariant);
+    const parsedCustomPrice =
+      rawCustomPrice !== undefined && rawCustomPrice !== null && rawCustomPrice !== ''
+        ? Number(rawCustomPrice)
+        : NaN;
+    const customPrice =
+      Number.isFinite(parsedCustomPrice) && parsedCustomPrice >= 0 ? parsedCustomPrice : undefined;
+
+    let resolvedProductId = String(productId).trim();
     
     if (typeof productId === 'string' && productId.startsWith('valentine-gift-')) {
       // Find or create the template product
@@ -217,25 +285,32 @@ const addToCart = async (req, res) => {
       }
     }
 
-    // Check if item already exists in cart
+    // Check if item already exists in cart (using canonical comparison on cleaned fields)
+    const incomingCustKey = canonicalJson(customizations);
+    const incomingVariantKey = canonicalJson(selectedVariant);
     const existingItemIndex = user.cart.findIndex(
-      item => String(item.productId) === String(resolvedProductId) && 
-              (item.productModel || 'Product') === productModel &&
-              JSON.stringify(item.customizations) === JSON.stringify(customizations) &&
-              JSON.stringify(item.selectedVariant) === JSON.stringify(selectedVariant)
+      item =>
+        String(item.productId) === String(resolvedProductId) &&
+        (item.productModel || 'Product') === productModel &&
+        canonicalJson(sanitizeCustomizations(item.customizations)) === incomingCustKey &&
+        canonicalJson(normalizeVariant(item.selectedVariant)) === incomingVariantKey
     );
 
     if (existingItemIndex > -1) {
-      user.cart[existingItemIndex].quantity += quantity;
+      user.cart[existingItemIndex].quantity =
+        Math.max(1, parseInt(user.cart[existingItemIndex].quantity, 10) || 1) + quantity;
+      if (customPrice !== undefined) {
+        user.cart[existingItemIndex].customPrice = customPrice;
+      }
     } else {
       user.cart.push({
         productId: resolvedProductId,
         productModel,
         quantity,
         addedAt: new Date(),
-        customizations: customizations,
-        customPrice: customPrice,
-        selectedVariant: selectedVariant
+        customizations,
+        customPrice,
+        selectedVariant
       });
     }
 
@@ -251,19 +326,23 @@ const addToCart = async (req, res) => {
       itemCount: cartItems.length
     });
 
-    await logActivity({
+    logActivity({
       req,
       actionType: 'Add to Cart',
       method: 'POST',
       status: 'Success',
       metadata: {
-        productId,
+        productId: resolvedProductId,
         quantity,
       },
+    }).catch((logErr) => {
+      console.warn('Non-blocking addToCart activity log error:', logErr?.message || logErr);
     });
   } catch (error) {
     console.error('Error adding to cart:', error);
-    res.status(500).json({ message: 'Server error' });
+    if (!res.headersSent) {
+      res.status(500).json({ message: 'Server error' });
+    }
   }
 };
 
