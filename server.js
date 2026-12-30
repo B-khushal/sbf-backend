@@ -344,6 +344,14 @@ const startServer = async () => {
       console.warn('⚠️ Occasion Cloudinary image sync failed:', occImgErr.message);
     }
 
+    // Persist curated ProductOccasion links in DB so Admin Product Edit & Occasion Counts stay 100% in sync
+    try {
+      const { syncCuratedProductOccasionsInDb } = require('./utils/occasionProductSync');
+      await syncCuratedProductOccasionsInDb();
+    } catch (occSyncErr) {
+      console.warn('⚠️ ProductOccasion sync failed:', occSyncErr.message);
+    }
+
     // Initialize default categories if none exist in Category collection
     try {
       const Category = require('./models/Category');

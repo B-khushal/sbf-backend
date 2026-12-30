@@ -1,5 +1,6 @@
 const Occasion = require('../models/Occasion');
 const Product = require('../models/Product');
+const prisma = require('../config/prisma');
 
 const occasionsListCache = new Map();
 const OCCASIONS_LIST_CACHE_TTL_MS = 60 * 1000;
@@ -10,6 +11,46 @@ const clearOccasionsCache = () => {
     const { invalidateOccasionCaches } = require('./productController');
     if (typeof invalidateOccasionCaches === 'function') invalidateOccasionCaches();
   } catch {}
+};
+
+// Compute live per-occasion product counts from the authoritative ProductOccasion junction table
+const attachProductCountsToOccasions = async (occasions = []) => {
+  if (!Array.isArray(occasions) || occasions.length === 0) return [];
+  const visibleCountMap = new Map();
+  const totalCountMap = new Map();
+
+  try {
+    const links = await prisma.productOccasion.findMany({
+      select: {
+        occasionId: true,
+        product: {
+          select: { isVisible: true, approvalStatus: true },
+        },
+      },
+    });
+
+    for (const link of links) {
+      const oid = String(link.occasionId);
+      totalCountMap.set(oid, (totalCountMap.get(oid) || 0) + 1);
+      if (link.product && link.product.isVisible !== false && (!link.product.approvalStatus || link.product.approvalStatus === 'approved')) {
+        visibleCountMap.set(oid, (visibleCountMap.get(oid) || 0) + 1);
+      }
+    }
+  } catch (err) {
+    console.warn('Could not compute occasion product counts:', err.message);
+  }
+
+  return occasions.map((occ) => {
+    const obj = typeof occ.toObject === 'function' ? occ.toObject() : { ...occ };
+    const oid = String(obj.id || obj._id || '');
+    const productCount = visibleCountMap.get(oid) || 0;
+    const totalProductCount = totalCountMap.get(oid) || 0;
+    return {
+      ...obj,
+      productCount,
+      totalProductCount,
+    };
+  });
 };
 
 const slugify = (text) => {
@@ -41,9 +82,10 @@ const getOccasions = async (req, res) => {
     }
     
     const occasions = await Occasion.find(filter).sort({ displayOrder: 1, name: 1 });
-    occasionsListCache.set(cacheKey, { data: occasions, at: Date.now() });
+    const withCounts = await attachProductCountsToOccasions(occasions);
+    occasionsListCache.set(cacheKey, { data: withCounts, at: Date.now() });
     res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=180');
-    res.json(occasions);
+    res.json(withCounts);
   } catch (error) {
     console.error('Error fetching occasions:', error);
     res.status(500).json({ message: 'Error fetching occasions' });
@@ -56,7 +98,8 @@ const getOccasions = async (req, res) => {
 const getAdminOccasions = async (req, res) => {
   try {
     const occasions = await Occasion.find({}).sort({ displayOrder: 1, name: 1 });
-    res.json(occasions);
+    const withCounts = await attachProductCountsToOccasions(occasions);
+    res.json(withCounts);
   } catch (error) {
     console.error('Error fetching admin occasions:', error);
     res.status(500).json({ message: 'Error fetching occasions' });
@@ -216,10 +259,31 @@ const deleteOccasion = async (req, res) => {
   }
 };
 
+// @desc    Trigger curated ProductOccasion sync on demand (admin only)
+// @route   POST /api/occasions/sync-products
+// @access  Private/Admin
+const syncOccasionProducts = async (req, res) => {
+  try {
+    const force = req.body?.force === true || req.query?.force === 'true';
+    const { syncCuratedProductOccasionsInDb } = require('../utils/occasionProductSync');
+    const summary = await syncCuratedProductOccasionsInDb({ force });
+    clearOccasionsCache();
+    const occasions = await Occasion.find({}).sort({ displayOrder: 1, name: 1 });
+    const withCounts = await attachProductCountsToOccasions(occasions);
+    res.json({ success: true, summary, occasions: withCounts });
+  } catch (error) {
+    console.error('Error syncing occasion products:', error);
+    res.status(500).json({ message: 'Error syncing occasion products' });
+  }
+};
+
 module.exports = {
   getOccasions,
   getAdminOccasions,
   createOccasion,
   updateOccasion,
-  deleteOccasion
+  deleteOccasion,
+  syncOccasionProducts,
+  clearOccasionsCache,
+  attachProductCountsToOccasions
 };

@@ -748,7 +748,7 @@ class ProductDocument {
     this.subcategory = data.subcategory || detailsObj.subcategory || '';
     this.tags = data.tags || detailsObj.tags || [];
 
-    // OCCASIONS
+    // OCCASIONS (both human slugs/names and exact PostgreSQL Occasion IDs for Admin Product Edit sync)
     if (Array.isArray(data.occasions) && data.occasions.length > 0) {
       this.occasions = data.occasions.map(o => {
         if (typeof o === 'string') return o;
@@ -757,10 +757,24 @@ class ProductDocument {
         if (o.name) return o.name;
         return o.occasionId || '';
       }).filter(Boolean);
+
+      this.occasionIds = Array.from(
+        new Set(
+          data.occasions.map(o => {
+            if (typeof o === 'string') return '';
+            if (o.occasionId) return String(o.occasionId);
+            if (o.occasion && typeof o.occasion === 'object' && o.occasion.id) return String(o.occasion.id);
+            if (o.id) return String(o.id);
+            return '';
+          }).filter(Boolean)
+        )
+      );
     } else if (Array.isArray(detailsObj.occasions) && detailsObj.occasions.length > 0) {
       this.occasions = detailsObj.occasions;
+      this.occasionIds = Array.isArray(data.occasionIds) ? data.occasionIds.map(String) : [];
     } else {
       this.occasions = [];
+      this.occasionIds = Array.isArray(data.occasionIds) ? data.occasionIds.map(String) : [];
     }
 
     // IMAGES
@@ -916,6 +930,7 @@ class ProductDocument {
       subcategory: this.subcategory,
       categories: this.categories,
       occasions: this.occasions,
+      occasionIds: this.occasionIds || [],
       tags: this.tags,
       images: this.images,
       priceVariants: this.priceVariants,

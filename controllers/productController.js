@@ -28,6 +28,12 @@ const invalidateOccasionCaches = () => {
   occasionCatalogSnapshotAt = 0;
   occasionResponseCache.clear();
   homepageOccasionsBundleCache.clear();
+  try {
+    const occasionCtrl = require('./occasionController');
+    if (occasionCtrl && typeof occasionCtrl.clearOccasionsCache === 'function') {
+      // Avoid recursive loop: occasionController calls invalidateOccasionCaches only when invoked directly
+    }
+  } catch {}
 };
 
 const loadOccasionCatalogSnapshot = async () => {
@@ -639,6 +645,12 @@ const createProduct = asyncHandler(async (req, res) => {
   });
 
   const createdProduct = await product.save();
+  try {
+    const { clearOccasionsCache } = require('./occasionController');
+    clearOccasionsCache();
+  } catch {
+    invalidateOccasionCaches();
+  }
   
   console.log('✅ Product created successfully:', {
     hasPriceVariants: createdProduct.hasPriceVariants,
@@ -742,32 +754,34 @@ const updateProduct = asyncHandler(async (req, res) => {
       ? isNew
       : (typeof isNewArrival === 'boolean' ? isNewArrival : product.isNew);
 
-    // Auto-map category strings to occasion IDs if they match
-    let resolvedOccasionIds = Array.isArray(occasionIds) ? occasionIds : (product.occasionIds || []);
-    try {
-      const Occasion = require('../models/Occasion');
-      const dbOccasions = await Occasion.find({ status: 'active' });
-      const finalOccasionIds = new Set(resolvedOccasionIds.map(id => id.toString()));
+    // Respect explicit admin occasionIds when provided in Product Edit Page so unchecking an occasion persists cleanly
+    let resolvedOccasionIds = Array.isArray(occasionIds) ? occasionIds.map((id) => String(id)) : (product.occasionIds || []);
+    if (!Array.isArray(occasionIds)) {
+      try {
+        const Occasion = require('../models/Occasion');
+        const dbOccasions = await Occasion.find({ status: 'active' });
+        const finalOccasionIds = new Set(resolvedOccasionIds.map(id => id.toString()));
 
-      const categoryTokens = new Set([
-        (category || '').toLowerCase(),
-        (subcategory || '').toLowerCase(),
-        ...(Array.isArray(categories) ? categories : []).map(c => c.toLowerCase())
-      ]);
+        const categoryTokens = new Set([
+          (category || '').toLowerCase(),
+          (subcategory || '').toLowerCase(),
+          ...(Array.isArray(categories) ? categories : []).map(c => c.toLowerCase())
+        ]);
 
-      dbOccasions.forEach(occ => {
-        const occSlug = occ.slug.toLowerCase();
-        for (const token of categoryTokens) {
-          if (token === occSlug || token.startsWith(occSlug + '-') || token.endsWith('-' + occSlug) || token.includes('-' + occSlug + '-')) {
-            finalOccasionIds.add(occ._id.toString());
-            break;
+        dbOccasions.forEach(occ => {
+          const occSlug = occ.slug.toLowerCase();
+          for (const token of categoryTokens) {
+            if (token === occSlug || token.startsWith(occSlug + '-') || token.endsWith('-' + occSlug) || token.includes('-' + occSlug + '-')) {
+              finalOccasionIds.add(occ._id.toString());
+              break;
+            }
           }
-        }
-      });
+        });
 
-      resolvedOccasionIds = Array.from(finalOccasionIds);
-    } catch (occMatchErr) {
-      console.error('Error auto-mapping occasions inside updateProduct:', occMatchErr);
+        resolvedOccasionIds = Array.from(finalOccasionIds);
+      } catch (occMatchErr) {
+        console.error('Error auto-mapping occasions inside updateProduct:', occMatchErr);
+      }
     }
 
     const updateData = {
@@ -862,6 +876,13 @@ const updateProduct = asyncHandler(async (req, res) => {
       { new: true, runValidators: true }
     );
 
+    try {
+      const { clearOccasionsCache } = require('./occasionController');
+      clearOccasionsCache();
+    } catch {
+      invalidateOccasionCaches();
+    }
+
     res.json(updatedProduct);
   } else {
     res.status(404);
@@ -888,6 +909,12 @@ const deleteProduct = async (req, res) => {
     }
 
     await Product.findByIdAndDelete(req.params.id);
+    try {
+      const { clearOccasionsCache } = require('./occasionController');
+      clearOccasionsCache();
+    } catch {
+      invalidateOccasionCaches();
+    }
     res.json({ message: 'Product removed successfully', success: true });
   } catch (error) {
     console.error('Error deleting product:', error);
@@ -1884,7 +1911,22 @@ const getProductsForOccasion = async (slug, existingSnapshot = null) => {
     isOccasion,
   };
 
-  // 1. Collect explicit DB / taxonomy matches (filtering out sympathy products from joyful occasions)
+  // 1. Check authoritative PostgreSQL ProductOccasion links for this occasion first.
+  // Once an occasion has explicit ProductOccasion rows synced in DB, those rows are the single
+  // source of truth shared between Admin Product Edit Page, Admin Occasions counts, and Storefront!
+  const occIdStr = isOccasion && occasionData ? String(occasionData.id || occasionData._id || '') : '';
+  const linkedProductIds = occIdStr && snapshot.poMap ? snapshot.poMap.get(occIdStr) : null;
+  if (isOccasion && linkedProductIds && linkedProductIds.size > 0) {
+    const authoritativeProducts = snapshot.allProducts.filter((p) => {
+      const pid = String(p._id || p.id);
+      return linkedProductIds.has(pid);
+    });
+    if (authoritativeProducts.length > 0) {
+      return authoritativeProducts;
+    }
+  }
+
+  // 2. Fallback for occasions with 0 ProductOccasion rows yet (e.g. brand-new admin occasion or pre-sync)
   const explicitMatches = [];
   const seenIds = new Set();
   const scoredCurated = [];

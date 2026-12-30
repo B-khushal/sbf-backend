@@ -5,7 +5,8 @@ const {
   getAdminOccasions,
   createOccasion,
   updateOccasion,
-  deleteOccasion
+  deleteOccasion,
+  syncOccasionProducts
 } = require('../controllers/occasionController');
 const { protect, admin } = require('../middleware/authMiddleware');
 
@@ -16,6 +17,9 @@ router.route('/')
 // Admin-only routes
 router.route('/admin')
   .get(protect, admin, getAdminOccasions);
+
+router.route('/sync-products')
+  .post(protect, admin, syncOccasionProducts);
 
 router.route('/')
   .post(protect, admin, createOccasion);
