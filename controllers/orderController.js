@@ -481,10 +481,10 @@ const createOrder = async (req, res) => {
       }
 
       if (deliveryDateMoment.isSame(currentISTStartOfToday, 'day')) {
-        if (currentIST.hour() >= 18) {
+        if (currentIST.hour() >= 20) {
           return res.status(400).json({
             success: false,
-            message: 'Same-day delivery is available only for orders placed before 6:00 PM. Please select the next available delivery date.'
+            message: 'Same-day delivery is available only for orders placed before 8:00 PM. Please select the next available delivery date.'
           });
         }
       }

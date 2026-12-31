@@ -6,7 +6,7 @@ const DeliverySetting = require('../models/DeliverySetting');
 const DeliveryZone = require('../models/DeliveryZone');
 const deliveryNotificationService = require('./deliveryNotificationService');
 const { lookupPincode, normalizePincode } = require('../data/serviceablePincodes');
-const { DEFAULT_DELIVERY_SLOTS } = require('../constants/businessDeliveryPolicy');
+const { DEFAULT_DELIVERY_SLOTS, DELIVERY_POLICY } = require('../constants/businessDeliveryPolicy');
 
 const DEFAULT_SLOT_CONFIG = DEFAULT_DELIVERY_SLOTS.map((slot) => ({ ...slot }));
 
@@ -56,7 +56,8 @@ const checkPincodeServiceability = async (rawPincode) => {
   const deliverySettings = settings?.deliverySettings || {};
   const istNow = getIstNow();
   const currentIstHour = istNow.getHours() + istNow.getMinutes() / 60;
-  const sameDayAvailable = currentIstHour < 18;
+  const sameDayCutoffHour = DELIVERY_POLICY.sameDayCutoffHour || 20;
+  const sameDayAvailable = currentIstHour < sameDayCutoffHour;
 
   const configuredSlots = Array.isArray(deliverySettings.timeSlots) && deliverySettings.timeSlots.length > 0
     ? deliverySettings.timeSlots
@@ -71,11 +72,17 @@ const checkPincodeServiceability = async (rawPincode) => {
         ? Number(matched.extraCharge)
         : slot.extraCharge;
     const flatCharge = slot.id === 'midnight' ? (configuredCharge || 300) : 150;
+    const isExactCutoffSlot = slot.id === 'same_day' || slot.id === 'midnight';
+    const availableToday = enabled && (
+      isExactCutoffSlot
+        ? currentIstHour < slot.cutoffHour
+        : currentIstHour < (slot.cutoffHour - 0.25)
+    );
     return {
       ...slot,
       enabled,
       extraCharge: flatCharge,
-      availableToday: enabled && currentIstHour < (slot.cutoffHour - 0.25),
+      availableToday,
     };
   }).filter((s) => s.enabled);
 
@@ -99,7 +106,7 @@ const checkPincodeServiceability = async (rawPincode) => {
     state: pinInfo?.state || 'Telangana',
     sameDayAvailable,
     estimatedDelivery: sameDayAvailable
-      ? 'Same-day delivery available (order before 6:00 PM IST)'
+      ? 'Same-day delivery available (order before 8:00 PM IST)'
       : 'Next-day delivery available from 9:00 AM IST',
     slots,
     giftPackagingPrice,

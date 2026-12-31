@@ -2081,7 +2081,7 @@ const renderCrawlerHtml = async (reqPath) => {
                 <p>${escapeHtml((() => {
                   const rawDesc = product.description ? String(product.description).replace(/<[^>]+>/g, ' ').replace(/\*([^*\n]+)\*/g, '$1').replace(/\s+/g, ' ').trim() : '';
                   const studioNote = productIntent.isPlant
-                    ? `${product.title} is hand-selected and potted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with hand-delivery across Hyderabad & Secunderabad for orders placed before 6:00 PM IST.`
+                    ? `${product.title} is hand-selected and potted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with hand-delivery across Hyderabad & Secunderabad for orders placed before 8:00 PM IST.`
                     : `${product.title} is handcrafted fresh at Spring Blossoms Florist (Mehdipatnam studio, Hyderabad 500006) with a complimentary printed message card and same-day (order before ${DELIVERY_POLICY.sameDayCutoffTime}) or Midnight Express (${DELIVERY_POLICY.midnightWindow}, order before ${DELIVERY_POLICY.midnightCutoffTime}) delivery across ${DELIVERY_POLICY.serviceAreaLabel}.`;
                   if (rawDesc.length >= 100) return rawDesc;
                   return rawDesc ? `${rawDesc.replace(/\.+$/, '')}. ${studioNote}` : (metaDescription || studioNote);
@@ -2633,7 +2633,7 @@ const renderCrawlerHtml = async (reqPath) => {
         title: 'Flower & Gift Delivery Information | Spring Blossoms Florist',
         description: 'Read our Hyderabad & Secunderabad flower, cake, and plant delivery policy, including same-day slots, midnight delivery, free delivery on ₹999+, and handling guidelines.',
         h1: 'Flower & Gift Delivery Information',
-        body: 'Spring Blossoms Florist provides hand-delivered same-day standard delivery (order before 6:00 PM IST), fixed-time slots, and midnight surprise delivery (11:00 PM – 11:59 PM) across Hyderabad and Secunderabad. First order and orders ₹999+ enjoy free standard delivery.'
+        body: 'Spring Blossoms Florist provides hand-delivered same-day standard delivery (order before 8:00 PM IST), fixed-time slots, and midnight surprise delivery (11:00 PM – 11:59 PM) across Hyderabad and Secunderabad. First order and orders ₹999+ enjoy free standard delivery.'
       },
       '/refund-policy': {
         title: 'Refund Policy | Spring Blossoms Florist',
@@ -2737,7 +2737,7 @@ const renderCrawlerHtml = async (reqPath) => {
         name: 'Plants in Hyderabad',
         h2s: [
           { h2: 'Buy Indoor Plants in Hyderabad Near You', body: 'Discover fresh ZZ plants, variegated snake plants, glossy peperomia, bonsai ficus, and jade succulents styled in decorative ceramic planters at Spring Blossoms Florist.' },
-          { h2: 'Same-Day Plant Delivery Across Hyderabad & Secunderabad', body: 'Hand-selected at our Mehdipatnam studio (PIN 500006) and delivered upright across Gachibowli, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, Kondapur, and Secunderabad for orders placed before 6:00 PM IST.' },
+          { h2: 'Same-Day Plant Delivery Across Hyderabad & Secunderabad', body: 'Hand-selected at our Mehdipatnam studio (PIN 500006) and delivered upright across Gachibowli, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, Kondapur, and Secunderabad for orders placed before 8:00 PM IST.' },
           { h2: 'ZZ Plants, Snake Plants, Bonsai Ficus & Succulents', body: 'Explore easy-care indoor plants for homes, office desks, birthdays, and housewarmings—from low-maintenance ZZ plants and air-purifying snake plants to illustrated ceramic bonsai planters.' },
           { h2: 'Why Choose Spring Blossoms Florist for Plants Near Me', body: 'Local studio conditioning ensures healthy foliage and roots without multi-day courier transit stress, with free first-order delivery and ₹150 standard Hyderabad delivery.' }
         ]
@@ -3240,7 +3240,7 @@ const renderCrawlerHtml = async (reqPath) => {
       },
       {
         question: 'What is the cutoff time for same-day flower delivery?',
-        answer: 'For same-day standard delivery across Hyderabad and Secunderabad, place your order before 6:00 PM IST, subject to availability and serviceable delivery locations. First-time orders and orders of ₹999 or above qualify for complimentary standard delivery; orders under ₹999 carry a ₹150 delivery fee, and midnight delivery is ₹300.'
+        answer: 'For same-day standard delivery across Hyderabad and Secunderabad, place your order before 8:00 PM IST, subject to availability and serviceable delivery locations. First-time orders and orders of ₹999 or above qualify for complimentary standard delivery; orders under ₹999 carry a ₹150 delivery fee, and midnight delivery is ₹300.'
       },
       {
         question: 'Can I send flowers with a personalized message?',
@@ -3264,7 +3264,7 @@ const renderCrawlerHtml = async (reqPath) => {
       },
       {
         question: 'Do you offer same-day Valentine flower delivery in Hyderabad and Gachibowli?',
-        answer: 'Yes. Spring Blossoms Florist provides same day Valentine flower delivery Hyderabad and Secunderabad customers rely on, including fast dispatch for Valentine flowers in Gachibowli, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, and Kondapur. Place orders before 6:00 PM IST for same-day Valentine flower delivery Hyderabad wide (9:00 AM – 9:00 PM) or before 9:00 PM IST for Midnight Express (11:00 PM – 11:59 PM).'
+        answer: 'Yes. Spring Blossoms Florist provides same day Valentine flower delivery Hyderabad and Secunderabad customers rely on, including fast dispatch for Valentine flowers in Gachibowli, Jubilee Hills, Banjara Hills, Madhapur, HITEC City, and Kondapur. Place orders before 8:00 PM IST for same-day Valentine flower delivery Hyderabad wide (9:00 AM – 9:00 PM) or before 9:00 PM IST for Midnight Express (11:00 PM – 11:59 PM).'
       },
       {
         question: 'Where can I buy Valentine flowers online and red roses bouquets in Hyderabad?',
@@ -3453,7 +3453,7 @@ const renderCrawlerHtml = async (reqPath) => {
             Florist in Hyderabad &mdash; Fresh Flowers, Bouquets &amp; Gifts
           </h1>
           <p class="text-lg text-slate-700 leading-relaxed mb-6">
-            <strong>Spring Blossoms Florist (SBFlorist)</strong> is a Hyderabad-based florist established in July 2006 at Mehdipatnam, Hyderabad offering fresh flower bouquets, roses, tulips, orchids, celebration cakes, gift hampers, and live indoor and outdoor plants with same-day (order before 6:00 PM IST) and midnight delivery across Hyderabad and Secunderabad.
+            <strong>Spring Blossoms Florist (SBFlorist)</strong> is a Hyderabad-based florist established in July 2006 at Mehdipatnam, Hyderabad offering fresh flower bouquets, roses, tulips, orchids, celebration cakes, gift hampers, and live indoor and outdoor plants with same-day (order before 8:00 PM IST) and midnight delivery across Hyderabad and Secunderabad.
           </p>
         </header>
 
@@ -3510,7 +3510,7 @@ const renderCrawlerHtml = async (reqPath) => {
             </article>
             <article class="p-4 border border-rose-100 rounded-xl bg-white">
               <h3 class="font-bold text-slate-900 mb-1">Same-Day &amp; Midnight Valentine Delivery</h3>
-              <p class="text-sm text-slate-600 mb-2">Dependable <strong>Valentine flower delivery Hyderabad</strong> and Secunderabad wide. Order before 6:00 PM IST for <strong>same day Valentine flower delivery Hyderabad</strong> (9 AM &ndash; 9 PM) or Midnight Express.</p>
+              <p class="text-sm text-slate-600 mb-2">Dependable <strong>Valentine flower delivery Hyderabad</strong> and Secunderabad wide. Order before 8:00 PM IST for <strong>same day Valentine flower delivery Hyderabad</strong> (9 AM &ndash; 9 PM) or Midnight Express.</p>
               <a href="/valentine-shop" class="text-rose-700 font-semibold text-sm">Explore Valentine&apos;s Gift Shop</a>
             </article>
             <article class="p-4 border border-rose-100 rounded-xl bg-white">
@@ -3532,7 +3532,7 @@ const renderCrawlerHtml = async (reqPath) => {
         <section class="delivery-coverage mb-12">
           <h2 class="text-2xl font-bold text-slate-900 mb-3">How Does Flower Delivery in Hyderabad &amp; Secunderabad Work?</h2>
           <p class="text-slate-600 text-sm leading-relaxed mb-4">
-            Operating from our studio in Mehdipatnam, Hyderabad since July 2006, Spring Blossoms Florist delivers orders directly across serviceable Hyderabad and Secunderabad pin codes including Banjara Hills, Jubilee Hills, Gachibowli, Madhapur, HITEC City, Kondapur, Kukatpally, Miyapur, Manikonda, Begumpet, Secunderabad, Sainikpuri, Marredpally, Bowenpally, and ECIL. Orders placed before 6:00 PM IST qualify for same-day standard delivery (9:00 AM – 9:00 PM), alongside fixed-time and midnight (11:00 PM – 11:59 PM) slots.
+            Operating from our studio in Mehdipatnam, Hyderabad since July 2006, Spring Blossoms Florist delivers orders directly across serviceable Hyderabad and Secunderabad pin codes including Banjara Hills, Jubilee Hills, Gachibowli, Madhapur, HITEC City, Kondapur, Kukatpally, Miyapur, Manikonda, Begumpet, Secunderabad, Sainikpuri, Marredpally, Bowenpally, and ECIL. Orders placed before 8:00 PM IST qualify for same-day standard delivery (9:00 AM – 9:00 PM), alongside fixed-time and midnight (11:00 PM – 11:59 PM) slots.
           </p>
         </section>
 
